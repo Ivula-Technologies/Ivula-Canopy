@@ -7,7 +7,9 @@
 --    twice within a few hours.
 -- 2. open_spot_optouts lists volunteers who asked to stop these emails for
 --    one church. Only the server (service role) reads or writes it.
--- 3. canopy_schema_check() learns about this file, so /api/health can say
+-- 3. A trigger stops a shift from taking more confirmed volunteers than it
+--    has spots, even when two people claim the last one at once.
+-- 4. canopy_schema_check() learns about this file, so /api/health can say
 --    when it hasn't been run.
 --
 -- Run after 015_reliability.sql. Safe to run more than once.
@@ -27,6 +29,49 @@ revoke all on table public.open_spot_optouts from anon, authenticated;
 -- Finding past volunteers for an organization, newest first.
 create index if not exists shift_signups_org_signed_up_idx
   on public.shift_signups(organization_id, signed_up_at desc);
+
+-- A shift never takes more confirmed volunteers than it has spots, even when
+-- several people tap "I'll take it" on the last one at the same moment. The
+-- shift row is locked first, so sign-ups for one shift are counted one at a
+-- time. The app turns 'shift_full' into "This shift is full".
+create or replace function public.shift_signups_enforce_capacity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  spots integer;
+  taken integer;
+begin
+  if new.status is distinct from 'confirmed' then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and old.status = 'confirmed' and old.shift_id = new.shift_id then
+    return new;
+  end if;
+
+  select capacity into spots from public.shifts where id = new.shift_id for no key update;
+  if spots is null then
+    return new;
+  end if;
+
+  select count(*) into taken
+    from public.shift_signups
+   where shift_id = new.shift_id and status = 'confirmed' and id <> new.id;
+  if taken >= spots then
+    raise exception 'shift_full' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.shift_signups_enforce_capacity() from public, anon, authenticated;
+
+drop trigger if exists shift_signups_capacity on public.shift_signups;
+create trigger shift_signups_capacity
+  before insert or update of status, shift_id on public.shift_signups
+  for each row execute function public.shift_signups_enforce_capacity();
 
 create or replace function public.canopy_schema_check()
 returns text[]
@@ -53,6 +98,7 @@ as $$
     case when to_regclass('public.open_spot_optouts') is null
           or not exists (select 1 from information_schema.columns
                          where table_schema = 'public' and table_name = 'shifts' and column_name = 'cover_requested_at')
+          or not exists (select 1 from pg_trigger where tgname = 'shift_signups_capacity')
          then '016_open_spots.sql' end
   ], null);
 $$;

@@ -29,6 +29,8 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'This shift has already started.' }, { status: 409 })
     case 'nobody':
       return NextResponse.json({ error: 'Nobody has volunteered with your church in the last year yet, so there is no one to ask. Share your sign-up link instead.' }, { status: 409 })
+    case 'failed':
+      return NextResponse.json({ error: 'We couldn\'t send the emails just now. Please try again in a few minutes.' }, { status: 502 })
     case 'cooldown':
       return NextResponse.json({ error: `Volunteers were already asked in the last ${COVER_COOLDOWN_HOURS} hours. Give them a little time to answer.` }, { status: 429 })
     default:

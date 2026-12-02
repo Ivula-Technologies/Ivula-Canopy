@@ -262,23 +262,37 @@ async function optedOut(admin: Admin, orgId: string): Promise<Set<string>> {
  * at once can't both send. Before SQL 016 there's no column to record it, so
  * it always says yes.
  */
-async function takeCooldown(admin: Admin, shiftId: string, now = new Date()): Promise<{ ok: boolean; lastAskedAt?: string }> {
+async function takeCooldown(admin: Admin, shiftId: string, now = new Date()): Promise<{ ok: boolean; lastAskedAt?: string; previous?: string | null }> {
   const cutoff = new Date(now.getTime() - COVER_COOLDOWN_HOURS * 3_600_000).toISOString()
+  const { data: before } = await admin.from('shifts').select('cover_requested_at').eq('id', shiftId).maybeSingle()
+  const previous = (before as { cover_requested_at?: string | null } | null)?.cover_requested_at ?? null
   const { data, error } = await admin
     .from('shifts')
     .update({ cover_requested_at: now.toISOString() })
     .eq('id', shiftId)
     .or(`cover_requested_at.is.null,cover_requested_at.lt."${cutoff}"`)
     .select('id')
-  if (error) return { ok: true }
-  if ((data ?? []).length > 0) return { ok: true }
+  if (error) return { ok: true, previous }
+  if ((data ?? []).length > 0) return { ok: true, previous }
   const { data: shift } = await admin.from('shifts').select('cover_requested_at').eq('id', shiftId).maybeSingle()
   return { ok: false, lastAskedAt: (shift as { cover_requested_at?: string } | null)?.cover_requested_at }
 }
 
+/**
+ * Hands the cooldown back when no email went out, so the coordinator can try
+ * again straight away. Only undoes this request's own mark.
+ */
+async function releaseCooldown(admin: Admin, shiftId: string, now: Date, previous: string | null) {
+  await admin
+    .from('shifts')
+    .update({ cover_requested_at: previous })
+    .eq('id', shiftId)
+    .eq('cover_requested_at', now.toISOString())
+}
+
 export type CoverResult =
   | { status: 'sent'; asked: number }
-  | { status: 'full' | 'past' | 'cooldown' | 'not_found' | 'nobody'; asked: 0; lastAskedAt?: string }
+  | { status: 'full' | 'past' | 'cooldown' | 'not_found' | 'nobody' | 'failed'; asked: 0; lastAskedAt?: string }
 
 /**
  * Asks past volunteers to take a shift's open spots. `droppedBy` is set when a
@@ -324,7 +338,14 @@ export async function requestCover(
     else {
       const cooldown = await takeCooldown(admin, shift.id, now)
       if (!cooldown.ok) result = { status: 'cooldown', asked: 0, lastAskedAt: cooldown.lastAskedAt }
-      else result = { status: 'sent', asked: await sendCoverEmails(ctx, recipients, spots, replyTo) }
+      else {
+        const asked = await sendCoverEmails(ctx, recipients, spots, replyTo)
+        if (asked > 0) result = { status: 'sent', asked }
+        else {
+          await releaseCooldown(admin, shift.id, now, cooldown.previous ?? null)
+          result = { status: 'failed', asked: 0 }
+        }
+      }
     }
   }
 
@@ -334,7 +355,9 @@ export async function requestCover(
         ? `We emailed ${result.asked} ${result.asked === 1 ? 'person' : 'people'} who have served before and asked if they can take it. You'll get an email when someone does.`
         : result.status === 'cooldown'
           ? 'Volunteers were already asked to cover this shift in the last few hours, so we didn\'t email them again. You\'ll get an email when someone takes it.'
-          : result.status === 'full'
+          : result.status === 'failed'
+            ? 'We couldn\'t email your other volunteers just now. You can ask for cover from the event page.'
+            : result.status === 'full'
             ? 'The shift is still full, so nobody else needs to be asked.'
             : spots > 0 && upcoming
               ? inCoverWindow(shift.starts_at, now.getTime())

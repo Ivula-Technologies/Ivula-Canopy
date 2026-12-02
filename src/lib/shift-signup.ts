@@ -17,6 +17,9 @@ export type Volunteer = {
   notes: string | null
 }
 
+/** The error the capacity trigger in SQL 016 raises. */
+export const SHIFT_FULL = 'shift_full'
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** Trims the public form and checks the required fields. */
@@ -97,6 +100,9 @@ export async function signUpForShift(
     .select()
     .single()
 
+  // SQL 016 adds a trigger that refuses a sign-up past capacity, so two people
+  // taking the last spot at the same moment can't both get it.
+  if (error?.message?.includes(SHIFT_FULL)) return { ok: false, status: 409, error: 'This shift is full. Please choose another.' }
   if (error || !signup) return { ok: false, status: 500, error: error?.message || 'Could not save your sign-up.' }
   return { ok: true, signup }
 }
