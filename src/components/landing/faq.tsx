@@ -14,7 +14,7 @@ const questions = [
   {
     question: 'Do we need technical staff to get started?',
     answer:
-      'No. Canopy is designed for lean teams, part-time administrators, and volunteer coordinators. You can begin with your organization and people, then add programs as you go.',
+      'No. Canopy is designed for lean teams, part-time administrators, and volunteer coordinators. One click sets up this Sunday with greeters, ushers, nursery, kids check-in, parking and coffee shifts, and you change whatever doesn\'t fit.',
   },
   {
     question: 'What happens when a volunteer can\'t make it?',

@@ -11,7 +11,7 @@ const NOT_YET = 'not-yet'
 const lines: Record<Exclude<Season, null>, { title: string; text: string }> = {
   christmas: {
     title: 'Christmas Eve is the biggest volunteer day of the year',
-    text: 'Greeters, ushers, parking, nursery and the candle team for every service. Set the shifts up once, share one link, and when someone drops out the open spot goes to your other volunteers to claim.',
+    text: 'Greeters, ushers, parking, nursery and the candle team for every service. Set up the service and its shifts in one click, share one link, and when someone drops out the open spot goes to your other volunteers to claim.',
   },
   easter: {
     title: 'Easter Sunday is coming',
