@@ -199,7 +199,7 @@ async function sendCoverEmails(ctx: CoverContext, recipients: CoverRecipient[], 
 }
 
 /** The church's admins, who hear about drops and pick-ups. */
-async function coordinatorEmails(admin: Admin, orgId: string): Promise<string[]> {
+export async function coordinatorEmails(admin: Admin, orgId: string): Promise<string[]> {
   const { data } = await admin
     .from('profiles')
     .select('email')
