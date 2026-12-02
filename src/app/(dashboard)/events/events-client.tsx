@@ -224,7 +224,7 @@ export function EventsClient({ initialEvents, attendanceCounts, month: initialMo
         </DialogContent>
       </Dialog>
 
-      {volunteerUrl && events.length > 0 && <VolunteerLinkCard url={volunteerUrl} />}
+      {volunteerUrl && events.length > 0 && <VolunteerLinkCard url={volunteerUrl} canEdit={canEdit} />}
 
       {events.length > 0 && (
         <Link

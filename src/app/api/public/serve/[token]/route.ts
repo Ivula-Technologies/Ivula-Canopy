@@ -3,7 +3,8 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { orgTimeZone } from '@/lib/timezone'
 import { clientIp } from '@/lib/rate-limit'
 import { durableRateLimit } from '@/lib/durable-rate-limit'
-import { cleanVolunteer, parseShiftIds, sendSignupConfirmation, signUpForShift, type ConfirmedShift } from '@/lib/shift-signup'
+import { siteUrl } from '@/lib/site-url'
+import { calendarLinks, cleanVolunteer, parseShiftIds, sendSignupConfirmation, signUpForShift, type ConfirmedShift } from '@/lib/shift-signup'
 import { orgByVolunteerToken } from '@/lib/volunteer-link'
 
 // POST — public: a volunteer signs up for one or more shifts from the
@@ -36,11 +37,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     .eq('organization_id', org.id)
   const eventIds = [...new Set((shifts || []).map((s) => s.event_id))]
   const { data: events } = eventIds.length
-    ? await admin.from('events').select('id, title, location, starts_at, status').in('id', eventIds).eq('organization_id', org.id)
+    ? await admin.from('events').select('id, title, location, starts_at, ends_at, status').in('id', eventIds).eq('organization_id', org.id)
     : { data: [] }
 
   const now = Date.now()
-  const booked: ConfirmedShift[] = []
+  const booked: (ConfirmedShift & { shiftId: string })[] = []
   const bookedIds: string[] = []
   const problems: { shift_id: string; error: string }[] = []
 
@@ -58,7 +59,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       continue
     }
     bookedIds.push(shiftId)
-    booked.push({ shiftTitle: shift.title, eventTitle: event.title, startsAt: shift.starts_at || event.starts_at, location: event.location, cancelToken: result.signup.cancel_token })
+    booked.push({
+      shiftId,
+      shiftTitle: shift.title,
+      eventTitle: event.title,
+      startsAt: shift.starts_at || event.starts_at,
+      endsAt: shift.starts_at ? shift.ends_at : event.ends_at,
+      location: event.location,
+      cancelToken: result.signup.cancel_token,
+    })
   }
 
   if (booked.length === 0) {
@@ -74,5 +83,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     shifts: booked,
   }).catch(console.error)
 
-  return NextResponse.json({ booked: bookedIds, problems }, { status: 201 })
+  return NextResponse.json({ booked: bookedIds, problems, calendar: calendarLinks(booked, org.name, siteUrl(req)) }, { status: 201 })
 }

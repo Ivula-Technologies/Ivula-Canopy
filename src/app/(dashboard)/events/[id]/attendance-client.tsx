@@ -2,17 +2,21 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer, MessageSquare, CalendarPlus, ClipboardList, Heart } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RepeatEventDialog } from '@/components/events/repeat-event-dialog'
+import { CopyEventDialog } from '@/components/events/copy-event-dialog'
 import { AddVolunteerDialog, type AddedSignup } from '@/components/events/add-volunteer-dialog'
 import { MessageVolunteersDialog } from '@/components/events/message-volunteers-dialog'
 import { getInitials } from '@/lib/utils'
-import { formatDateTimeIn, formatTimeIn, fromZonedInput, toZonedInput } from '@/lib/timezone'
+import { formatDateTimeIn, formatDayIn, formatTimeIn, fromZonedInput, toZonedInput } from '@/lib/timezone'
+import { posterShifts, shareMessage } from '@/lib/event-poster'
+import { coverStatus } from '@/lib/open-spot-ui'
 import { links } from '@/lib/links'
+import { thankYouMessage } from '@/lib/thank-you'
 import type { Event, Attendance, Member, Shift } from '@/types'
 
 interface Props {
@@ -47,17 +51,24 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
 
   // Shifts state
   const [shifts, setShifts] = useState<ShiftWithSignups[]>([])
+  const [coverBusy, setCoverBusy] = useState<string | null>(null)
+  const [coverNote, setCoverNote] = useState<Record<string, { text: string; error?: boolean }>>({})
   const [shiftsLoaded, setShiftsLoaded] = useState(false)
   const [shiftOpen, setShiftOpen] = useState(false)
   const [shiftSaving, setShiftSaving] = useState(false)
   const [shiftForm, setShiftForm] = useState(emptyShiftForm)
   const [shiftError, setShiftError] = useState('')
   const [copiedLink, setCopiedLink] = useState(false)
+  const [copiedMessage, setCopiedMessage] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importMsg, setImportMsg] = useState('')
   const [repeatOpen, setRepeatOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
   const [addTo, setAddTo] = useState<{ id: string; title: string } | null>(null)
   const [messageOpen, setMessageOpen] = useState(false)
+  const [thanking, setThanking] = useState(false)
+  // When the shifts were loaded, to tell whether the event has started without reading the clock while rendering.
+  const [loadedAt, setLoadedAt] = useState<number | null>(null)
 
   const signupUrl = `${appUrl}/signup/${event.checkin_token}`
 
@@ -75,6 +86,7 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
     const res = await fetch(`/api/events/${event.id}/shifts`)
     if (res.ok) { const { shifts: s } = await res.json(); setShifts(s) }
     setShiftsLoaded(true)
+    setLoadedAt(Date.now())
   }
 
   async function switchToShifts() {
@@ -141,6 +153,24 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
     if (res.ok) updateSignups(shiftId, (signups) => signups.map((r) => (r.id === signupId ? { ...r, status: 'cancelled' } : r)))
   }
 
+  // Emails people who have served before and asks them to take the open spots.
+  async function askForCover(shift: ShiftWithSignups, spotsLeft: number) {
+    if (!confirm(`Email past volunteers and ask them to take the ${spotsLeft === 1 ? 'open spot' : `${spotsLeft} open spots`} on ${shift.title}? Whoever taps first gets it.`)) return
+    setCoverBusy(shift.id)
+    try {
+      const res = await fetch(`/api/shifts/${shift.id}/cover`, { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setShifts((prev) => prev.map((s) => (s.id === shift.id ? { ...s, cover_requested_at: data.askedAt } : s)))
+        setCoverNote((n) => ({ ...n, [shift.id]: { text: `Asked ${data.asked} ${data.asked === 1 ? 'person' : 'people'}. You'll get an email when someone takes it.` } }))
+      } else {
+        setCoverNote((n) => ({ ...n, [shift.id]: { text: data.error || 'Could not send. Please try again.', error: true } }))
+      }
+    } finally {
+      setCoverBusy(null)
+    }
+  }
+
   async function deleteShift(id: string) {
     const res = await fetch(`/api/shifts/${id}`, { method: 'DELETE' })
     if (res.ok) setShifts((prev) => prev.filter((s) => s.id !== id))
@@ -196,6 +226,20 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
     setTimeout(() => setCopiedLink(false), 2000)
   }
 
+  // A ready-to-paste message for a group text or the church's Facebook page.
+  function copyMessage() {
+    const counts = Object.fromEntries(shifts.map((s) => [s.id, s.signup_count]))
+    const text = shareMessage({
+      title: event.title,
+      when: `${formatDayIn(event.starts_at, timeZone)}, ${formatTimeIn(event.starts_at, timeZone)}`,
+      open: posterShifts(shifts, counts, timeZone, Infinity).shown,
+      url: signupUrl,
+    })
+    navigator.clipboard.writeText(text)
+    setCopiedMessage(true)
+    setTimeout(() => setCopiedMessage(false), 2000)
+  }
+
   function exportSignups() {
     const rows = [
       csvRow(['Shift', 'First Name', 'Last Name', 'Email', 'Phone', 'Signed Up At']),
@@ -238,9 +282,14 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
               )}
             </div>
             {canEdit && (
-              <Button size="sm" variant="outline" className="mt-3" onClick={() => setRepeatOpen(true)}>
-                <Repeat className="h-4 w-4" /> Repeat this event
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => setCopyOpen(true)}>
+                  <CalendarPlus className="h-4 w-4" /> Add another service time
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setRepeatOpen(true)}>
+                  <Repeat className="h-4 w-4" /> Repeat this event
+                </Button>
+              </div>
             )}
           </div>
           <div className="flex items-center gap-6">
@@ -375,12 +424,27 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
               <Button size="sm" variant="outline" onClick={() => window.open(signupUrl, '_blank')}>
                 <ExternalLink className="h-4 w-4" /> Preview
               </Button>
+              {shifts.length > 0 && (
+                <Button size="sm" variant="outline" onClick={copyMessage}>
+                  <MessageSquare className="h-4 w-4" /> {copiedMessage ? 'Message copied!' : 'Copy a text message'}
+                </Button>
+              )}
+              {canEdit && shifts.length > 0 && (
+                <Link href={links.eventPoster(event.id)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                  <Printer className="h-4 w-4" /> Print a poster
+                </Link>
+              )}
             </div>
             {volunteerUrl && (
               <p className="mt-3 border-t border-canopy-200 pt-3 text-xs text-canopy-700">
                 Recruiting for several services at once? Share your{' '}
                 <a href={volunteerUrl} target="_blank" rel="noreferrer" className="font-medium underline">church-wide sign-up link</a>
                 {' '}instead. It lists every upcoming shift, so volunteers can pick more than one.
+                {canEdit && (
+                  <>
+                    {' '}There is a <Link href={links.volunteerPoster()} className="font-medium underline">poster and group text</Link> for it too.
+                  </>
+                )}
               </p>
             )}
           </div>
@@ -391,12 +455,22 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
               Shifts ({shifts.length}) · {shifts.reduce((s, sh) => s + sh.signup_count, 0)} volunteer{shifts.reduce((s, sh) => s + sh.signup_count, 0) !== 1 ? 's' : ''} signed up
             </h2>
             <div className="flex flex-wrap gap-2">
+              {canEdit && shifts.length > 0 && (
+                <Link href={links.eventRoster(event.id)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                  <ClipboardList className="h-4 w-4" /> Print the roster
+                </Link>
+              )}
               {shifts.some((s) => s.signups.length > 0) && (
                 <Button size="sm" variant="outline" onClick={exportSignups}>Export CSV</Button>
               )}
               {canEdit && shifts.some((s) => s.signup_count > 0) && (
-                <Button size="sm" variant="outline" onClick={() => setMessageOpen(true)}>
+                <Button size="sm" variant="outline" onClick={() => { setThanking(false); setMessageOpen(true) }}>
                   <Mail className="h-4 w-4" /> Email volunteers
+                </Button>
+              )}
+              {canEdit && shifts.some((s) => s.signup_count > 0) && loadedAt !== null && Date.parse(event.starts_at) <= loadedAt && (
+                <Button size="sm" variant="outline" onClick={() => { setThanking(true); setMessageOpen(true) }}>
+                  <Heart className="h-4 w-4" /> Say thank you
                 </Button>
               )}
               {canEdit && (
@@ -431,6 +505,8 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
             shifts.map((shift) => {
               const confirmed = shift.signups.filter((r) => r.status === 'confirmed')
               const spotsLeft = shift.capacity - confirmed.length
+              const dropped = shift.signups.filter((r) => r.status === 'cancelled')
+              const cover = coverStatus({ ...shift, starts_at: shift.starts_at ?? event.starts_at }, spotsLeft)
               return (
                 <div key={shift.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
                   <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-gray-100">
@@ -447,6 +523,11 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
                     <span className={`text-xs font-medium px-2 py-1 rounded-full ${spotsLeft <= 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
                       {confirmed.length}/{shift.capacity} filled · {spotsLeft > 0 ? `${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} left` : 'Full'}
                     </span>
+                    {canEdit && cover.canAsk && (
+                      <Button size="sm" variant="outline" onClick={() => askForCover(shift, spotsLeft)} loading={coverBusy === shift.id} title="Email past volunteers and ask them to take the open spots">
+                        <Megaphone className="h-4 w-4" /> Ask for cover
+                      </Button>
+                    )}
                     {canEdit && (
                       <Button size="sm" variant="outline" onClick={() => setAddTo({ id: shift.id, title: shift.title })}>
                         <UserPlus className="h-4 w-4" /> Add
@@ -458,6 +539,20 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
                       </button>
                     )}
                   </div>
+                  {(coverNote[shift.id] || cover.note || dropped.length > 0) && (
+                    <div className="px-4 py-2 text-xs border-b border-gray-100 bg-gray-50 space-y-0.5">
+                      {coverNote[shift.id] ? (
+                        <p className={coverNote[shift.id].error ? 'text-red-600' : 'text-emerald-700'}>{coverNote[shift.id].text}</p>
+                      ) : cover.note ? (
+                        <p className="text-gray-500">{cover.note}</p>
+                      ) : null}
+                      {dropped.length > 0 && (
+                        <p className="text-gray-400">
+                          Dropped: {dropped.map((r) => `${r.first_name} ${r.last_name.slice(0, 1)}.`).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {confirmed.length === 0 ? (
                     <p className="text-xs text-gray-400 px-4 py-3">No sign-ups yet.</p>
                   ) : (
@@ -520,7 +615,10 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
       </Dialog>
 
       {canEdit && (
-        <RepeatEventDialog open={repeatOpen} onOpenChange={setRepeatOpen} event={event} timeZone={timeZone} />
+        <>
+          <RepeatEventDialog open={repeatOpen} onOpenChange={setRepeatOpen} event={event} timeZone={timeZone} />
+          <CopyEventDialog open={copyOpen} onOpenChange={setCopyOpen} event={event} timeZone={timeZone} />
+        </>
       )}
       {canEdit && addTo && (
         <AddVolunteerDialog
@@ -538,9 +636,11 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
       )}
       {canEdit && (
         <MessageVolunteersDialog
+          key={thanking ? 'thanks' : 'message'}
           open={messageOpen}
           onOpenChange={setMessageOpen}
           event={event}
+          preset={thanking ? thankYouMessage({ eventTitle: event.title, volunteerUrl }) : undefined}
           shifts={shifts.map((s) => ({ id: s.id, title: s.title, emails: s.signups.filter((r) => r.status === 'confirmed').map((r) => r.email) }))}
         />
       )}

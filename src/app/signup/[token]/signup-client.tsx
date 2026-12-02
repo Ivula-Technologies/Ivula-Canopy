@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { MapPin, Clock, Users, CheckCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { AddToCalendar, type CalendarLinks } from '@/components/volunteer/add-to-calendar'
 import { formatDateTimeIn, formatTimeIn } from '@/lib/timezone'
 
 type ShiftWithSpots = {
@@ -47,6 +48,7 @@ export function SignupClient({ token, event, shifts, orgName, timeZone, moreShif
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
   const [confirmedShift, setConfirmedShift] = useState<ShiftWithSpots | null>(null)
+  const [calendar, setCalendar] = useState<CalendarLinks | null>(null)
 
   const noShifts = shifts.length === 0
   const allFull = shifts.length > 0 && shifts.every((s) => s.spots_left <= 0)
@@ -66,6 +68,7 @@ export function SignupClient({ token, event, shifts, orgName, timeZone, moreShif
     const data = await res.json().catch(() => ({}))
     if (res.ok) {
       setConfirmedShift(shifts.find((s) => s.id === selectedShiftId) || null)
+      setCalendar(data.calendar ?? null)
       setDone(true)
     } else {
       setError(data.error || 'Something went wrong. Please try again.')
@@ -86,6 +89,7 @@ export function SignupClient({ token, event, shifts, orgName, timeZone, moreShif
             </p>
             <p className="text-gray-500 text-sm mb-4">{event.title} · {orgName}</p>
             <p className="text-xs text-gray-400">A confirmation email has been sent to <strong>{form.email}</strong>.</p>
+            <AddToCalendar links={calendar} googleShiftId={confirmedShift?.id} />
             {moreShiftsPath && (
               <a href={moreShiftsPath} className="mt-5 inline-block text-sm font-medium text-canopy-700 underline">
                 See other ways to serve with {orgName}

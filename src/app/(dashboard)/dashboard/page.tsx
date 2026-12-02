@@ -8,7 +8,9 @@ import { InstallAppCard } from '@/components/pwa/install-app-card'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { dateBadgeIn, formatTimeIn, monthRangeInZone, orgTimeZone } from '@/lib/timezone'
+import { addDaysInZone, dateBadgeIn, formatDayIn, formatTimeIn, monthRangeInZone, orgTimeZone, startOfDayInZone } from '@/lib/timezone'
+import { availableStarters } from '@/lib/starter-schedules'
+import { StarterScheduleButtons, type StarterOption } from '@/components/events/starter-schedule-buttons'
 import { getPermissionsFromProfile, PROFILE_WITH_ROLE } from '@/lib/permissions'
 import { hasSubscription } from '@/lib/subscription'
 import { links } from '@/lib/links'
@@ -35,6 +37,11 @@ export default async function DashboardPage() {
   // "This month" in the church's own time zone, the same edges the lists these boxes open use.
   const monthStart = monthRangeInZone(now, timeZone).start
 
+  // Ready-made schedules (this Sunday, and Christmas Eve in season) for people who plan events.
+  const starters = permissions.manage_events ? availableStarters(now, timeZone) : []
+  const christmasEve = starters.find((s) => s.key === 'christmas-eve')
+  const christmasDay = christmasEve ? startOfDayInZone(new Date(christmasEve.event.starts_at), timeZone) : null
+
   // Parallel data fetches
   const [
     { count: totalMembers },
@@ -52,6 +59,7 @@ export default async function DashboardPage() {
     { count: totalShifts },
     { count: staffCount },
     { data: nextEvent },
+    { count: christmasEveEvents },
   ] = await Promise.all([
     supabase.from('members').select('*', { count: 'exact', head: true }).eq('organization_id', orgId),
     supabase.from('members').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).eq('status', 'active'),
@@ -69,6 +77,11 @@ export default async function DashboardPage() {
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('organization_id', orgId),
     // The event the setup steps point at: the next one, or else the newest.
     supabase.from('events').select('id').eq('organization_id', orgId).order('starts_at', { ascending: false }).limit(1).maybeSingle(),
+    // Whether anything is planned on Christmas Eve yet.
+    christmasDay
+      ? supabase.from('events').select('id', { count: 'exact', head: true }).eq('organization_id', orgId)
+          .gte('starts_at', christmasDay).lt('starts_at', addDaysInZone(christmasDay, 1, timeZone) ?? christmasDay)
+      : Promise.resolve({ count: 0 }),
   ])
 
   const eventLink = (upcomingEvents?.[0]?.id ?? nextEvent?.id) ? `/events/${upcomingEvents?.[0]?.id ?? nextEvent?.id}?tab=shifts` : '/events'
@@ -84,6 +97,16 @@ export default async function DashboardPage() {
     { done: !!org && hasSubscription(org), title: 'Choose a plan', detail: 'Plans start at $29 a month. Your trial keeps going until it ends.', href: '/settings#billing', show: permissions.manage_billing, hideInApp: true },
   ].filter((step) => step.show)
   const stepsDone = setupSteps.filter((step) => step.done).length
+  const starterOption = (s: (typeof starters)[number]): StarterOption => ({
+    key: s.key,
+    title: s.event.title,
+    when: `${formatDayIn(s.event.starts_at, timeZone)} at ${formatTimeIn(s.event.starts_at, timeZone)}`,
+    shiftCount: s.shifts.length,
+  })
+  // With no events yet, every ready-made schedule sits in the setup card.
+  // After that, only Christmas Eve is offered, until something is planned that day.
+  const firstStarters = (totalEvents || 0) === 0 ? starters.map(starterOption) : []
+  const christmasStarter = (totalEvents || 0) > 0 && christmasEve && (christmasEveEvents || 0) === 0 ? starterOption(christmasEve) : null
   const showSetup = setupSteps.length > 0 && stepsDone < setupSteps.length
 
   const totalRaised = donationRows?.reduce((sum, d) => sum + (d.amount || 0), 0) || 0
@@ -159,8 +182,22 @@ export default async function DashboardPage() {
                 </li>
               ))}
             </ol>
+            {firstStarters.length > 0 && (
+              <div className="mt-4">
+                <StarterScheduleButtons intro="Skip the typing: start from a ready-made schedule you can change." options={firstStarters} />
+              </div>
+            )}
           </CardContent>
         </Card>
+      )}
+
+      {christmasStarter && (
+        <div className="mb-8">
+          <StarterScheduleButtons
+            intro="Christmas Eve is coming. Set up the service and its volunteer shifts in one click, then add your other service times from the event."
+            options={[christmasStarter]}
+          />
+        </div>
       )}
 
       {/* Stats grid */}

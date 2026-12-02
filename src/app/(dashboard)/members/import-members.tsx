@@ -7,10 +7,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { downloadCsv, parseCsv } from '@/lib/csv'
 import { detectColumns, hasNameColumns, rowsToMembers, type ImportedMember } from '@/lib/member-import'
 
+export type TeamImportResult = { created: number; links: number; skipped: boolean; failed: boolean }
+
+/** " Added 42 team places and created 3 new teams." for the notice after an import. */
+export function teamImportNote(teams: TeamImportResult | undefined): string {
+  if (!teams) return ''
+  if (teams.skipped) return ' The team column was left out, because your role can’t manage teams.'
+  if (teams.failed) return ' Some team places couldn’t be saved; add them from the Teams page.'
+  if (teams.links === 0) return ''
+  const created = teams.created ? ` and created ${teams.created} new ${teams.created === 1 ? 'team' : 'teams'}` : ''
+  return ` Added ${teams.links} ${teams.links === 1 ? 'team place' : 'team places'}${created}.`
+}
+
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onImported: (imported: number, skipped: number) => void
+  onImported: (imported: number, skipped: number, teams?: TeamImportResult) => void
 }
 
 const CHUNK = 500
@@ -61,6 +73,7 @@ export function ImportMembersDialog({ open, onOpenChange, onImported }: Props) {
     setError('')
     let imported = 0
     let skipped = parsed.skipped
+    const teams: TeamImportResult = { created: 0, links: 0, skipped: false, failed: false }
     for (let i = 0; i < parsed.members.length; i += CHUNK) {
       const res = await fetch('/api/members/import', {
         method: 'POST',
@@ -74,27 +87,36 @@ export function ImportMembersDialog({ open, onOpenChange, onImported }: Props) {
           (data.error || 'Import failed. Please try again.')
         )
         setImporting(false)
-        if (imported > 0) onImported(imported, skipped)
+        if (imported > 0) onImported(imported, skipped, teams)
         return
       }
       imported += data.imported
       skipped += data.skipped
+      teams.created += data.teams_created || 0
+      teams.links += data.team_links || 0
+      teams.skipped ||= !!data.teams_skipped
+      teams.failed ||= !!data.teams_error
       setProgress(Math.min(i + CHUNK, parsed.members.length))
     }
     setImporting(false)
-    onImported(imported, skipped)
+    onImported(imported, skipped, teams)
     onOpenChange(false)
     reset()
   }
 
   function downloadTemplate() {
     downloadCsv('canopy-people-template.csv', [
-      ['First name', 'Last name', 'Email', 'Phone', 'Address', 'Status', 'Notes'],
-      ['Sarah', 'Johnson', 'sarah@example.com', '(555) 201-3344', '12 Oak St, Dallas, TX', 'Active', 'Greeter team'],
+      ['First name', 'Last name', 'Email', 'Phone', 'Address', 'Status', 'Team', 'Notes'],
+      ['Sarah', 'Johnson', 'sarah@example.com', '(555) 201-3344', '12 Oak St, Dallas, TX', 'Active', 'Greeters; Nursery', ''],
     ])
   }
 
   const withEmail = parsed?.members.filter((m) => m.email).length ?? 0
+  // Each team once, spelled as it first appears (the way the import creates it).
+  const teamNames: string[] = []
+  for (const team of (parsed?.members ?? []).flatMap((m) => m.teams)) {
+    if (!teamNames.some((t) => t.toLowerCase() === team.toLowerCase())) teamNames.push(team)
+  }
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!importing) { onOpenChange(o); if (!o) reset() } }}>
@@ -106,8 +128,9 @@ export function ImportMembersDialog({ open, onOpenChange, onImported }: Props) {
           <p className="text-gray-600">
             Export your list from Excel, Google Sheets or your current church software as a CSV file. We match columns
             named <strong>First name</strong>, <strong>Last name</strong> (or one <strong>Name</strong> column),{' '}
-            <strong>Email</strong>, <strong>Phone</strong>, <strong>Address</strong>, <strong>Status</strong> and{' '}
-            <strong>Notes</strong>. Other columns are ignored.
+            <strong>Email</strong>, <strong>Phone</strong>, <strong>Address</strong>, <strong>Status</strong>,{' '}
+            <strong>Team</strong> (or <strong>Ministry</strong>) and <strong>Notes</strong>. Other columns are ignored. Put
+            several teams in one cell with a comma or semicolon; teams that don&apos;t exist yet are created.
           </p>
           <button type="button" onClick={downloadTemplate} className="text-canopy-700 font-medium hover:underline">
             Download a template
@@ -135,6 +158,12 @@ export function ImportMembersDialog({ open, onOpenChange, onImported }: Props) {
                 {parsed.skipped ? `. ${parsed.skipped} rows without a name will be skipped.` : '.'} Anyone whose email is
                 already in Canopy is skipped too.
               </p>
+              {teamNames.length > 0 && (
+                <p className="mt-1 text-xs text-canopy-800">
+                  {teamNames.length} {teamNames.length === 1 ? 'team' : 'teams'}: {teamNames.slice(0, 6).join(', ')}
+                  {teamNames.length > 6 ? ` and ${teamNames.length - 6} more` : ''}. People already in Canopy still join the teams listed for them.
+                </p>
+              )}
             </div>
           )}
 

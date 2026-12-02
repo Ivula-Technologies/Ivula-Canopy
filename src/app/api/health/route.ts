@@ -28,6 +28,7 @@ const REQUIRED = [
 const RECOMMENDED = ['ALERT_EMAIL']
 
 const LATEST_SQL = '015_reliability.sql'
+const OPEN_SPOTS_SQL = '016_open_spots.sql'
 
 export async function GET() {
   const missing = REQUIRED.filter((name) => !process.env[name])
@@ -56,6 +57,12 @@ export async function GET() {
         sqlNotRun = schema.error
           ? [`${LATEST_SQL} (and any earlier ones not run yet)`]
           : ((schema.data as string[] | null) ?? [])
+        // The check function from 015 doesn't know about later files until
+        // they replace it, so look for 016's table directly too.
+        if (!schema.error && !sqlNotRun.includes(OPEN_SPOTS_SQL)) {
+          const probe = await supabase.from('open_spot_optouts').select('email', { head: true, count: 'exact' }).limit(1)
+          if (probe.error) sqlNotRun.push(OPEN_SPOTS_SQL)
+        }
         if (jobStatuses) jobs = jobStatuses
       }
     } catch {

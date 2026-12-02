@@ -175,6 +175,8 @@ export interface Shift {
   starts_at?: string | null
   ends_at?: string | null
   capacity: number
+  /** When past volunteers were last asked to take an open spot (SQL 016). */
+  cover_requested_at?: string | null
   created_at: string
   updated_at: string
   signup_count?: number

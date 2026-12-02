@@ -16,7 +16,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { getSubscriptionLabel, getInitials } from '@/lib/utils'
 import { PERMISSION_META, PERMISSION_KEYS, type PermissionKey } from '@/lib/permissions'
 import type { Organization, Profile } from '@/types'
-import { PLANS, getPlan, formatPeopleLimit, type PlanId } from '@/lib/plans'
+import { PLANS, getPlan, formatPeopleLimit, yearlyPrice, type BillingInterval, type PlanId } from '@/lib/plans'
 import { BOOKING_URL } from '@/lib/booking'
 
 interface StaffMember {
@@ -52,6 +52,8 @@ interface Props {
   canEditOrg: boolean
   currentPlanId: PlanId | null
   peopleCount: number
+  /** True once yearly Stripe prices are set, so yearly billing can be offered. */
+  yearlyAvailable?: boolean
 }
 
 const emptyRoleForm = {
@@ -66,7 +68,7 @@ const emptyRoleForm = {
   manage_staff: false,
 }
 
-export function SettingsClient({ org, profile, canManageStaff, canManageBilling, canEditOrg, currentPlanId, peopleCount }: Props) {
+export function SettingsClient({ org, profile, canManageStaff, canManageBilling, canEditOrg, currentPlanId, peopleCount, yearlyAvailable = false }: Props) {
   const router = useRouter()
   const savedTimeZone = orgTimeZone(org)
   const [timeZone, setTimeZone] = useState(savedTimeZone)
@@ -82,6 +84,7 @@ export function SettingsClient({ org, profile, canManageStaff, canManageBilling,
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [billingLoading, setBillingLoading] = useState(false)
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>('month')
   const [billingError, setBillingError] = useState('')
 
   // Roles state
@@ -276,7 +279,7 @@ export function SettingsClient({ org, profile, canManageStaff, canManageBilling,
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, interval: yearlyAvailable ? billingInterval : 'month' }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.url) throw new Error(data.error || 'Could not start checkout')
@@ -393,13 +396,29 @@ export function SettingsClient({ org, profile, canManageStaff, canManageBilling,
                   {org.subscription_status === 'past_due' ? 'Update payment method' : 'Manage subscription'}
                 </Button>
               ) : (
+                <>
+                {yearlyAvailable && (
+                  <div className="mb-3 inline-flex rounded-lg border border-gray-200 p-0.5 text-sm" role="group" aria-label="Billing period">
+                    {(['month', 'year'] as const).map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setBillingInterval(value)}
+                        aria-pressed={billingInterval === value}
+                        className={`rounded-md px-3 py-1.5 font-medium ${billingInterval === value ? 'bg-canopy-700 text-white' : 'text-gray-600 hover:text-gray-900'}`}
+                      >
+                        {value === 'month' ? 'Monthly' : 'Yearly, 2 months free'}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="grid gap-3 sm:grid-cols-3">
                   {PLANS.map((plan) => (
                     <div key={plan.id} className="flex flex-col rounded-lg border border-gray-200 p-4">
                       <p className="font-semibold text-gray-900">{plan.name}</p>
                       <p className="mt-1 text-2xl font-bold text-gray-900">
-                        ${plan.monthlyPrice}
-                        <span className="text-sm font-normal text-gray-500">/mo</span>
+                        ${billingInterval === 'year' && yearlyAvailable ? yearlyPrice(plan).toLocaleString('en-US') : plan.monthlyPrice}
+                        <span className="text-sm font-normal text-gray-500">{billingInterval === 'year' && yearlyAvailable ? '/yr' : '/mo'}</span>
                       </p>
                       <p className="mt-1 text-xs text-gray-500">{formatPeopleLimit(plan)}</p>
                       {plan.id === fittingPlanId && (
@@ -420,6 +439,8 @@ export function SettingsClient({ org, profile, canManageStaff, canManageBilling,
                     </div>
                   ))}
                 </div>
+                <p className="mt-3 text-xs text-gray-500">Founding churches: enter code FOUNDING50 at checkout for 50% off your first 12 months.</p>
+                </>
               )}
               <p className="mt-4 text-sm text-gray-500">
                 Questions about plans or setup?{' '}

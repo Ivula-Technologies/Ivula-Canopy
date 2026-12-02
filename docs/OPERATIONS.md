@@ -35,7 +35,7 @@ so nothing needs watching day to day.
 
 ## One-time setup (about 20 minutes)
 
-1. **SQL.** In Supabase > SQL editor, run any of `supabase/migrations/010` to `015` that the live database doesn't have, in order. After 015, `/api/health` lists anything still missing under `sqlNotRun`.
+1. **SQL.** In Supabase > SQL editor, run any of `supabase/migrations/010` to `016` that the live database doesn't have, in order. After 015, `/api/health` lists anything still missing under `sqlNotRun`.
 2. **Alerts.** cPanel > Setup Node.js App > Canopy > add `ALERT_EMAIL` = the inbox you read. Restart.
 3. **Backups.** GitHub > Ivula-Canopy > Settings > Secrets and variables > Actions > New repository secret:
    - `SUPABASE_DB_URL`: Supabase > Connect > **Session pooler** connection string, with the database password filled in. (The "Direct connection" string doesn't work from GitHub.)
@@ -43,6 +43,15 @@ so nothing needs watching day to day.
 
    Then Actions > **Back up database** > Run workflow, to check it goes green.
 4. **Uptime.** UptimeRobot (free) > New monitor > HTTP(s) > `https://canopy.ivulatechnologies.com/api/health`, every 5 minutes, alerts to your email and the UptimeRobot phone app.
+
+## Yearly billing (optional)
+
+Settings offers "Yearly, 2 months free" only once all three yearly prices are set. To turn it on:
+
+1. Stripe (live mode) > Product catalog > Ivula Canopy > Add another price, three times: **$290 / year**, **$590 / year**, **$1,190 / year**, all recurring.
+2. cPanel > Setup Node.js App > Canopy > add `STRIPE_PRICE_ID_STARTER_YEARLY`, `STRIPE_PRICE_ID_GROWTH_YEARLY`, `STRIPE_PRICE_ID_PRO_YEARLY` with the three new price IDs. Restart.
+
+A yearly church gets the same people limit as the monthly plan of the same name. FOUNDING50 still works at checkout (half off the first year).
 
 ## When something goes wrong
 

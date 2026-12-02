@@ -12,7 +12,7 @@ import { getInitials, formatDate } from '@/lib/utils'
 import { dropQueryParams, links } from '@/lib/links'
 import type { Member } from '@/types'
 import { toCsv } from '@/lib/csv'
-import { ImportMembersDialog } from './import-members'
+import { ImportMembersDialog, teamImportNote, type TeamImportResult } from './import-members'
 
 interface Props {
   initialMembers: Member[]
@@ -54,10 +54,11 @@ export function MembersClient({ initialMembers, orgId, canEdit, canDelete, initi
   // Reloading shouldn't open the form again.
   useEffect(() => { if (editId) dropQueryParams('edit') }, [editId])
 
-  function handleImported(imported: number, skipped: number) {
+  function handleImported(imported: number, skipped: number, teams?: TeamImportResult) {
     setNotice(
       `${imported} ${imported === 1 ? 'person' : 'people'} imported` +
-      (skipped ? `, ${skipped} skipped (no name, or already in Canopy).` : '.')
+      (skipped ? `, ${skipped} skipped (no name, or already in Canopy).` : '.') +
+      teamImportNote(teams)
     )
     router.refresh()
   }

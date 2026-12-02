@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { MapPin, Clock, Users, CheckCircle, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { AddToCalendar, type CalendarLinks } from '@/components/volunteer/add-to-calendar'
 import { dateBadgeIn, formatDayIn, formatTimeIn } from '@/lib/timezone'
 import { MAX_SHIFTS_PER_SIGNUP } from '@/lib/volunteer-link'
 
@@ -39,7 +40,7 @@ export function ServeClient({ token, orgName, timeZone, events }: Props) {
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', phone: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{ booked: string[]; problems: { shift_id: string; error: string }[] } | null>(null)
+  const [result, setResult] = useState<{ booked: string[]; problems: { shift_id: string; error: string }[]; calendar: CalendarLinks | null } | null>(null)
   const detailsRef = useRef<HTMLDivElement>(null)
 
   const lookup = new Map(events.flatMap((event) => event.shifts.map((shift) => [shift.id, { event, shift }] as const)))
@@ -73,7 +74,7 @@ export function ServeClient({ token, orgName, timeZone, events }: Props) {
     })
     const data = await res.json().catch(() => ({}))
     if (res.ok) {
-      setResult({ booked: data.booked || [], problems: data.problems || [] })
+      setResult({ booked: data.booked || [], problems: data.problems || [], calendar: data.calendar ?? null })
       window.scrollTo({ top: 0 })
     } else {
       setError(data.error || 'Something went wrong. Please try again.')
@@ -98,7 +99,17 @@ export function ServeClient({ token, orgName, timeZone, events }: Props) {
             <h1 className="text-2xl font-bold text-gray-900 mb-4 text-center">You&apos;re signed up!</h1>
             <ul className="space-y-2 text-sm text-gray-700">
               {result.booked.map((id) => (
-                <li key={id} className="flex gap-2"><CheckCircle className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />{describe(id)}</li>
+                <li key={id} className="flex gap-2">
+                  <CheckCircle className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                  <span>
+                    {describe(id)}
+                    {result.booked.length > 1 && result.calendar?.google[id] && (
+                      <a href={result.calendar.google[id]} target="_blank" rel="noopener noreferrer" className="block text-xs font-medium text-canopy-700 underline">
+                        Add to Google Calendar
+                      </a>
+                    )}
+                  </span>
+                </li>
               ))}
             </ul>
             {result.problems.length > 0 && (
@@ -112,6 +123,7 @@ export function ServeClient({ token, orgName, timeZone, events }: Props) {
             <p className="text-xs text-gray-400 mt-5 text-center">
               A confirmation email is on its way to <strong>{form.email}</strong>, and you&apos;ll get a reminder the day before each shift.
             </p>
+            <AddToCalendar links={result.calendar} googleShiftId={result.booked.length === 1 ? result.booked[0] : undefined} />
           </div>
         </div>
       </div>

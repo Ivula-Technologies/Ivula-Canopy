@@ -9,7 +9,12 @@ export interface ImportedMember {
   address: string | null
   status: 'active' | 'inactive' | 'pending'
   notes: string | null
+  /** Serving teams or ministries named in the file, e.g. "Greeters; Nursery". */
+  teams: string[]
 }
+
+/** At most this many teams per person, so one odd cell can't create dozens. */
+export const MAX_TEAMS_PER_PERSON = 10
 
 const COLUMN_NAMES: Record<keyof ImportedMember | 'full_name', string[]> = {
   first_name: ['first name', 'firstname', 'first', 'given name', 'preferred name'],
@@ -20,6 +25,7 @@ const COLUMN_NAMES: Record<keyof ImportedMember | 'full_name', string[]> = {
   address: ['address', 'street address', 'home address', 'address line 1', 'street'],
   status: ['status', 'membership status', 'member status'],
   notes: ['notes', 'note', 'comments'],
+  teams: ['team', 'teams', 'team name', 'team names', 'ministry', 'ministries', 'serving team', 'serving teams', 'volunteer team', 'volunteer teams', 'serving area', 'serving areas', 'serves on'],
 }
 
 const normalize = (h: string) => h.toLowerCase().replace(/[_.]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -42,6 +48,7 @@ export function detectColumns(header: string[]) {
     address: find('address'),
     status: find('status'),
     notes: find('notes'),
+    teams: find('teams'),
   }
 }
 
@@ -49,6 +56,21 @@ export type DetectedColumns = ReturnType<typeof detectColumns>
 
 export function hasNameColumns(cols: DetectedColumns) {
   return cols.full_name !== -1 || cols.first_name !== -1
+}
+
+/** "Greeters; Nursery, Parking" -> ["Greeters", "Nursery", "Parking"], without repeats. */
+export function splitTeams(value: string): string[] {
+  const teams: string[] = []
+  const seen = new Set<string>()
+  for (const part of value.split(/[,;|\n]/)) {
+    const name = part.replace(/\s+/g, ' ').trim().slice(0, 80)
+    const key = name.toLowerCase()
+    if (!name || seen.has(key)) continue
+    seen.add(key)
+    teams.push(name)
+    if (teams.length === MAX_TEAMS_PER_PERSON) break
+  }
+  return teams
 }
 
 function toStatus(value: string): ImportedMember['status'] {
@@ -87,7 +109,43 @@ export function rowsToMembers(rows: string[][], cols: DetectedColumns) {
       address: cell(row, cols.address).slice(0, 300) || null,
       status: toStatus(cell(row, cols.status)),
       notes: cell(row, cols.notes).slice(0, 2000) || null,
+      teams: splitTeams(cell(row, cols.teams)),
     })
   }
   return { members, skipped }
+}
+
+/** Cleans the teams sent for one person: strings only, trimmed, no repeats, at most MAX_TEAMS_PER_PERSON. */
+export function cleanTeams(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return splitTeams(value.filter((t): t is string => typeof t === 'string').join(';'))
+}
+
+export type TeamPlan = {
+  /** Team names to create, as first written in the file. */
+  create: string[]
+  /** One entry per person and team, by lower-case team name. */
+  links: { memberId: string; teamKey: string }[]
+}
+
+/**
+ * Which teams an import has to create and who joins which team. Names match
+ * existing teams without regard to case, so "greeters" joins "Greeters".
+ */
+export function planTeams(people: { memberId: string; teams: string[] }[], existing: { name: string }[], maxNew = 50): TeamPlan {
+  const known = new Set(existing.map((t) => t.name.trim().toLowerCase()))
+  const create: string[] = []
+  const links: TeamPlan['links'] = []
+  for (const person of people) {
+    for (const team of person.teams) {
+      const key = team.toLowerCase()
+      if (!known.has(key)) {
+        if (create.length >= maxNew) continue
+        known.add(key)
+        create.push(team)
+      }
+      links.push({ memberId: person.memberId, teamKey: key })
+    }
+  }
+  return { create, links }
 }

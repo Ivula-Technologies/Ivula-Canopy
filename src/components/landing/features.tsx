@@ -9,12 +9,12 @@ const features = [
   {
     title: 'Volunteer Scheduling',
     description:
-      'Post shifts, share one sign-up link for every opening, send reminders automatically, and email the people on each roster.',
+      'Post shifts, then share one sign-up link, a QR poster for the lobby or a ready-made group text. Reminders go out automatically and volunteers can add their shifts to their own calendar. When someone drops out, the open spot goes to your other volunteers to claim with one tap.',
   },
   {
     title: 'Events & Attendance',
     description:
-      'Plan one-off or repeating events, check people in with a QR code, and see which programs keep people connected.',
+      'Set up Sunday or Christmas Eve in one click, copy it to each service time or repeat it every week, check people in with a QR code, and see which programs keep people connected.',
   },
   {
     title: 'Kids Check-in',

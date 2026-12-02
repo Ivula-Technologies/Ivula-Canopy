@@ -22,6 +22,7 @@ interface Props {
 export default function CancelClient({ signup, cancelToken, timeZone }: Props) {
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+  const [askedOthers, setAskedOthers] = useState(0)
   const [error, setError] = useState('')
 
   async function handleCancel() {
@@ -31,6 +32,7 @@ export default function CancelClient({ signup, cancelToken, timeZone }: Props) {
       const res = await fetch(`/api/public/cancel/${cancelToken}`, { method: 'POST' })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
+        setAskedOthers(typeof data.askedOthers === 'number' ? data.askedOthers : 0)
         setDone(true)
       } else {
         setError(data.error || 'Something went wrong')
@@ -57,7 +59,13 @@ export default function CancelClient({ signup, cancelToken, timeZone }: Props) {
             <div className="text-center">
               <CheckCircle className="h-12 w-12 text-green-500 mx-auto mb-4" />
               <h1 className="text-xl font-semibold text-gray-900 mb-2">Spot cancelled</h1>
-              <p className="text-gray-500 text-sm">Your spot has been cancelled. We&apos;ve let the organizer know.</p>
+              <p className="text-gray-500 text-sm">
+                Your spot has been cancelled and we&apos;ve let the organizer know.
+                {askedOthers > 0 && ' We\'ve also asked other volunteers if one of them can take it.'}
+              </p>
+              <p className="text-gray-400 text-xs mt-3">
+                Thanks for letting us know in time. If you added this shift to your calendar, you can delete it there.
+              </p>
             </div>
           ) : invalid ? (
             <div className="text-center">

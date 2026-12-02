@@ -30,12 +30,25 @@ export function senderName(orgName: string) {
   return orgName.replace(/[^\p{L}\p{N} &'.-]/gu, '').trim() || 'Canopy'
 }
 
+/**
+ * Turns web addresses in already-escaped text into links, so a sign-up link
+ * pasted into a message can be tapped. Punctuation that ends a sentence stays
+ * outside the link.
+ */
+export function linkify(escaped: string) {
+  return escaped.replace(/https?:\/\/[^\s<]+/g, (match) => {
+    const tail = match.match(/(?:[.,;:!?)\]]|&#39;|&quot;)+$/)?.[0] || ''
+    const url = match.slice(0, match.length - tail.length)
+    return `<a href="${url}" style="color:#1b3d33;">${url}</a>${tail}`
+  })
+}
+
 export function messageHtml({ orgName, eventTitle, message }: { orgName: string; eventTitle: string; message: string }) {
   const e = escapeHtml
   return `
     <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto;">
       <p style="color:#6b7280; font-size:13px; margin-bottom:4px;">${e(orgName)} · ${e(eventTitle)}</p>
-      <div style="color:#374151; font-size:15px; line-height:1.6;">${e(message).replace(/\r?\n/g, '<br/>')}</div>
+      <div style="color:#374151; font-size:15px; line-height:1.6;">${linkify(e(message)).replace(/\r?\n/g, '<br/>')}</div>
       <hr style="border:none; border-top:1px solid #e5e7eb; margin:24px 0;"/>
       <p style="color:#9ca3af; font-size:12px;">You're getting this because you signed up to volunteer at ${e(eventTitle)}. Reply to this email to reach ${e(orgName)}.</p>
     </div>
