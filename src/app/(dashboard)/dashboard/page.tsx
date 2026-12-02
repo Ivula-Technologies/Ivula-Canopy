@@ -194,7 +194,7 @@ export default async function DashboardPage() {
       {christmasStarter && (
         <div className="mb-8">
           <StarterScheduleButtons
-            intro="Christmas Eve is coming. Set up the service and its volunteer shifts in one click."
+            intro="Christmas Eve is coming. Set up the service and its volunteer shifts in one click, then add your other service times from the event."
             options={[christmasStarter]}
           />
         </div>
