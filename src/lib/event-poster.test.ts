@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countByShift, POSTER_MAX_SHIFTS, posterShifts, posterWhen } from './event-poster'
+import { countByShift, POSTER_MAX_SHIFTS, posterShifts, posterWhen, shareMessage } from './event-poster'
 
 const CHICAGO = 'America/Chicago'
 
@@ -63,5 +63,23 @@ describe('posterWhen', () => {
 describe('countByShift', () => {
   it('counts rows per shift', () => {
     expect(countByShift([{ shift_id: 'a' }, { shift_id: 'b' }, { shift_id: 'a' }])).toEqual({ a: 2, b: 1 })
+  })
+})
+
+describe('shareMessage', () => {
+  const base = { title: 'Christmas Eve Candlelight Service', when: 'Thu, Dec 24, 5:00 PM', url: 'https://canopy.example/signup/abc' }
+
+  it('names the roles that still need people', () => {
+    expect(shareMessage({ ...base, open: [{ title: 'Greeters', open: 6 }, { title: 'Parking', open: 4 }] })).toBe(
+      'Can you help at Christmas Eve Candlelight Service (Thu, Dec 24, 5:00 PM)? We still need Greeters (6) and Parking (4). Pick a shift here, no account needed: https://canopy.example/signup/abc',
+    )
+  })
+
+  it('keeps the list short and leaves it out when nothing is open', () => {
+    const open = Array.from({ length: 8 }, (_, i) => ({ title: `Role ${i + 1}`, open: 1 }))
+    expect(shareMessage({ ...base, open })).toContain('Role 6 (1) and 2 more.')
+    expect(shareMessage({ ...base, open: [] })).toBe(
+      'Can you help at Christmas Eve Candlelight Service (Thu, Dec 24, 5:00 PM)? Pick a shift here, no account needed: https://canopy.example/signup/abc',
+    )
   })
 })

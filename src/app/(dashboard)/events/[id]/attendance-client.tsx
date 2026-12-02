@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer } from 'lucide-react'
+import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer, MessageSquare } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -11,7 +11,8 @@ import { RepeatEventDialog } from '@/components/events/repeat-event-dialog'
 import { AddVolunteerDialog, type AddedSignup } from '@/components/events/add-volunteer-dialog'
 import { MessageVolunteersDialog } from '@/components/events/message-volunteers-dialog'
 import { getInitials } from '@/lib/utils'
-import { formatDateTimeIn, formatTimeIn, fromZonedInput, toZonedInput } from '@/lib/timezone'
+import { formatDateTimeIn, formatDayIn, formatTimeIn, fromZonedInput, toZonedInput } from '@/lib/timezone'
+import { posterShifts, shareMessage } from '@/lib/event-poster'
 import { coverStatus } from '@/lib/open-spot-ui'
 import { links } from '@/lib/links'
 import type { Event, Attendance, Member, Shift } from '@/types'
@@ -56,6 +57,7 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
   const [shiftForm, setShiftForm] = useState(emptyShiftForm)
   const [shiftError, setShiftError] = useState('')
   const [copiedLink, setCopiedLink] = useState(false)
+  const [copiedMessage, setCopiedMessage] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importMsg, setImportMsg] = useState('')
   const [repeatOpen, setRepeatOpen] = useState(false)
@@ -215,6 +217,20 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
     navigator.clipboard.writeText(signupUrl)
     setCopiedLink(true)
     setTimeout(() => setCopiedLink(false), 2000)
+  }
+
+  // A ready-to-paste message for a group text or the church's Facebook page.
+  function copyMessage() {
+    const counts = Object.fromEntries(shifts.map((s) => [s.id, s.signup_count]))
+    const text = shareMessage({
+      title: event.title,
+      when: `${formatDayIn(event.starts_at, timeZone)}, ${formatTimeIn(event.starts_at, timeZone)}`,
+      open: posterShifts(shifts, counts, timeZone, Infinity).shown,
+      url: signupUrl,
+    })
+    navigator.clipboard.writeText(text)
+    setCopiedMessage(true)
+    setTimeout(() => setCopiedMessage(false), 2000)
   }
 
   function exportSignups() {
@@ -396,6 +412,11 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
               <Button size="sm" variant="outline" onClick={() => window.open(signupUrl, '_blank')}>
                 <ExternalLink className="h-4 w-4" /> Preview
               </Button>
+              {shifts.length > 0 && (
+                <Button size="sm" variant="outline" onClick={copyMessage}>
+                  <MessageSquare className="h-4 w-4" /> {copiedMessage ? 'Message copied!' : 'Copy a text message'}
+                </Button>
+              )}
               {canEdit && shifts.length > 0 && (
                 <Link href={links.eventPoster(event.id)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
                   <Printer className="h-4 w-4" /> Print a poster

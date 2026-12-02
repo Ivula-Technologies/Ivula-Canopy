@@ -9,8 +9,8 @@ export const POSTER_MAX_SHIFTS = 10
 export type PosterShiftInput = {
   id: string
   title: string
-  starts_at: string | null
-  ends_at: string | null
+  starts_at?: string | null
+  ends_at?: string | null
   capacity: number | null
 }
 
@@ -35,6 +35,7 @@ export function posterShifts(
   shifts: PosterShiftInput[],
   confirmedByShift: Record<string, number>,
   timeZone: string,
+  max: number = POSTER_MAX_SHIFTS,
 ): PosterShiftList {
   const open = shifts
     .map((s) => ({ shift: s, open: Math.max(0, (s.capacity ?? 0) - (confirmedByShift[s.id] ?? 0)) }))
@@ -55,8 +56,8 @@ export function posterShifts(
       open,
     }))
   return {
-    shown: open.slice(0, POSTER_MAX_SHIFTS),
-    more: Math.max(0, open.length - POSTER_MAX_SHIFTS),
+    shown: open.slice(0, max),
+    more: Math.max(0, open.length - max),
     allFull: shifts.length > 0 && open.length === 0,
   }
 }
@@ -72,4 +73,27 @@ export function countByShift(rows: { shift_id: string }[]): Record<string, numbe
   const counts: Record<string, number> = {}
   for (const row of rows) counts[row.shift_id] = (counts[row.shift_id] ?? 0) + 1
   return counts
+}
+
+const MESSAGE_MAX_SHIFTS = 6
+
+/**
+ * A short message a coordinator pastes into a group text, a Facebook post or
+ * the church app: what the event is, which roles still need people, and the
+ * sign-up link.
+ */
+export function shareMessage(opts: {
+  title: string
+  /** "Thu, Dec 24, 5:00 PM", already in the church's time zone. */
+  when: string
+  open: { title: string; open: number }[]
+  url: string
+}): string {
+  const names = opts.open.slice(0, MESSAGE_MAX_SHIFTS).map((s) => `${s.title} (${s.open})`)
+  const rest = opts.open.length - names.length
+  if (rest > 0) names.push(`${rest} more`)
+  const list =
+    names.length === 0 ? '' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  const need = list ? ` We still need ${list}.` : ''
+  return `Can you help at ${opts.title} (${opts.when})?${need} Pick a shift here, no account needed: ${opts.url}`
 }
