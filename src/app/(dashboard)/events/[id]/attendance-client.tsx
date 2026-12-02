@@ -435,6 +435,11 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
                 Recruiting for several services at once? Share your{' '}
                 <a href={volunteerUrl} target="_blank" rel="noreferrer" className="font-medium underline">church-wide sign-up link</a>
                 {' '}instead. It lists every upcoming shift, so volunteers can pick more than one.
+                {canEdit && (
+                  <>
+                    {' '}There is a <Link href={links.volunteerPoster()} className="font-medium underline">poster and group text</Link> for it too.
+                  </>
+                )}
               </p>
             )}
           </div>

@@ -37,6 +37,7 @@ export const links = {
   eventPoster: (id: string) => withQuery('/print/event-poster', { event: id }),
   eventsThisMonth: () => withQuery('/events', { when: 'this-month' }),
   volunteerSchedule: (show?: 'open') => withQuery('/events/volunteers', { show }),
+  volunteerPoster: () => '/print/volunteer-poster',
 
   tasks: (filter: { status?: TaskFilter; assignee?: string; team?: string; open?: string } = {}) =>
     withQuery('/tasks', { ...filter, status: filter.status === 'all' ? undefined : filter.status }),

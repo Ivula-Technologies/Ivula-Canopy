@@ -1,7 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Printer } from 'lucide-react'
+import { ArrowLeft, MessageSquare, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { PosterShiftList } from '@/lib/event-poster'
 
@@ -26,24 +27,44 @@ function qrSize(shiftCount: number) {
 
 export function PosterSheet({
   backHref,
+  backLabel = 'Back to the event',
   orgName,
+  heading = 'Volunteers needed for',
   title,
   when,
   location,
   shifts,
+  moreNoun = 'shift',
   qrSvg,
   signupUrl,
+  message,
 }: {
   backHref: string
+  backLabel?: string
   orgName: string
+  heading?: string
   title: string
-  when: string
+  when: string | null
   location: string | null
+  /** Shifts, or on the church-wide poster whole services, that still need people. */
   shifts: PosterShiftList
+  moreNoun?: 'shift' | 'service'
   /** Made on the server by the qrcode library from the sign-up URL. */
   qrSvg: string
   signupUrl: string
+  /** A ready-made group text; shows a "Copy a text message" button when given. */
+  message?: string
 }) {
+  const [copied, setCopied] = useState(false)
+
+  function copyMessage() {
+    if (!message) return
+    navigator.clipboard.writeText(message).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }).catch(() => {})
+  }
+
   return (
     <div className="min-h-screen bg-gray-100 print:bg-white">
       <style>{PAGE_CSS}</style>
@@ -51,11 +72,18 @@ export function PosterSheet({
       <div className="print:hidden mx-auto max-w-[8.5in] px-4 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-canopy-700">
-            <ArrowLeft className="h-4 w-4" /> Back to the event
+            <ArrowLeft className="h-4 w-4" /> {backLabel}
           </Link>
-          <Button size="sm" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" /> Print poster
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {message && (
+              <Button size="sm" variant="outline" onClick={copyMessage}>
+                <MessageSquare className="h-4 w-4" /> {copied ? 'Copied' : 'Copy a text message'}
+              </Button>
+            )}
+            <Button size="sm" onClick={() => window.print()}>
+              <Printer className="h-4 w-4" /> Print poster
+            </Button>
+          </div>
         </div>
         <p className="mt-3 text-xs text-gray-500">
           Put it in the lobby, on the welcome table or in the bulletin. People scan the code with their phone camera and
@@ -68,9 +96,9 @@ export function PosterSheet({
           {orgName && (
             <p className="text-[12pt] font-semibold uppercase tracking-[0.18em] text-canopy-700">{orgName}</p>
           )}
-          <p className="mt-[0.25in] text-[15pt] text-gray-700">Volunteers needed for</p>
+          <p className="mt-[0.25in] text-[15pt] text-gray-700">{heading}</p>
           <h1 className="mt-1 font-display text-[34pt] font-bold leading-[1.1] text-canopy-900 [overflow-wrap:anywhere]">{title}</h1>
-          <p className="mt-2 text-[15pt] text-gray-800">{when}</p>
+          {when && <p className="mt-2 text-[15pt] text-gray-800">{when}</p>}
           {location && <p className="mt-0.5 text-[12pt] text-gray-600">{location}</p>}
 
           <div
@@ -102,7 +130,7 @@ export function PosterSheet({
               </ul>
               {shifts.more > 0 && (
                 <p className="mt-[0.1in] text-[10.5pt] text-gray-600">
-                  and {shifts.more} more {shifts.more === 1 ? 'shift' : 'shifts'} on the sign-up page
+                  and {shifts.more} more {shifts.more === 1 ? moreNoun : `${moreNoun}s`} on the sign-up page
                 </p>
               )}
             </div>

@@ -1,4 +1,4 @@
-import { formatTimeIn } from './timezone'
+import { formatDayIn, formatTimeIn } from './timezone'
 
 // A printable sign-up poster for one event: the shifts that still need people
 // and a QR code to the event's sign-up page. Churches put it in the lobby or
@@ -96,4 +96,42 @@ export function shareMessage(opts: {
     names.length === 0 ? '' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
   const need = list ? ` We still need ${list}.` : ''
   return `Can you help at ${opts.title} (${opts.when})?${need} Pick a shift here, no account needed: ${opts.url}`
+}
+
+// The church-wide poster and group text: every upcoming service that still
+// needs people, on the one link that lists them all. A church with three
+// Christmas Eve services prints one poster instead of three.
+
+export type ServiceInput = { id: string; title: string; starts_at: string; open: number }
+
+/** "Thu, Dec 24, 5:00 PM", in the church's time zone. */
+export function serviceWhen(iso: string, timeZone: string): string {
+  return `${formatDayIn(iso, timeZone)}, ${formatTimeIn(iso, timeZone)}`
+}
+
+/** Services with open spots, earliest first, in the poster's list shape. */
+export function posterServices(services: ServiceInput[], timeZone: string, max: number = POSTER_MAX_SHIFTS): PosterShiftList {
+  const open = services
+    .filter((s) => s.open > 0)
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+    .map((s) => ({ id: s.id, title: s.title, when: serviceWhen(s.starts_at, timeZone), open: s.open }))
+  return {
+    shown: open.slice(0, max),
+    more: Math.max(0, open.length - max),
+    allFull: services.length > 0 && open.length === 0,
+  }
+}
+
+const MESSAGE_MAX_SERVICES = 4
+
+/** The group text for the church-wide link: which services still need people, and the link. */
+export function churchShareMessage(opts: { services: { title: string; when: string | null; open: number }[]; url: string }): string {
+  const names = opts.services.slice(0, MESSAGE_MAX_SERVICES).map((s) =>
+    `${s.title} (${s.when ? `${s.when}, ` : ''}${s.open} ${s.open === 1 ? 'spot' : 'spots'})`
+  )
+  const rest = opts.services.length - names.length
+  if (rest > 0) names.push(`${rest} more`)
+  if (names.length === 0) return `Want to serve with us? See the upcoming volunteer shifts and pick one, no account needed: ${opts.url}`
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `Can you help? We still need volunteers for ${list}. Pick a shift here, no account needed: ${opts.url}`
 }

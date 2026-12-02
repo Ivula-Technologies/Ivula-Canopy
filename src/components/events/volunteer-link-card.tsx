@@ -1,12 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Copy, ExternalLink, Link2 } from 'lucide-react'
+import Link from 'next/link'
+import { Copy, ExternalLink, Link2, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { links } from '@/lib/links'
 
 // The church-wide sign-up link: every upcoming shift on one page, so the
 // same link works in the bulletin, the church app and group texts all season.
-export function VolunteerLinkCard({ url }: { url: string }) {
+export function VolunteerLinkCard({ url, canEdit = false }: { url: string; canEdit?: boolean }) {
   const [copied, setCopied] = useState(false)
 
   function copy() {
@@ -34,6 +36,11 @@ export function VolunteerLinkCard({ url }: { url: string }) {
             <a href={url} target="_blank" rel="noopener noreferrer">
               <Button variant="outline" size="sm"><ExternalLink className="h-3.5 w-3.5" /> Preview</Button>
             </a>
+            {canEdit && (
+              <Link href={links.volunteerPoster()}>
+                <Button variant="outline" size="sm"><Printer className="h-3.5 w-3.5" /> Poster and group text</Button>
+              </Link>
+            )}
           </div>
         </div>
       </div>
