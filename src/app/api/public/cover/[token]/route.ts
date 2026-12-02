@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       firstName: first,
       orgName: claim.org.name,
       timeZone: claim.timeZone,
-      shifts: [{ shiftTitle: claim.shift.title, eventTitle: claim.event.title, startsAt: claim.shift.starts_at, location: claim.event.location, cancelToken: result.signup.cancel_token }],
+      shifts: [{ shiftTitle: claim.shift.title, eventTitle: claim.event.title, startsAt: claim.shift.starts_at, endsAt: claim.shift.ends_at, location: claim.event.location, cancelToken: result.signup.cancel_token }],
     }),
     notifyCovered(admin, claim.shift.id, `${first} ${last}`),
   ]).then((results) => {

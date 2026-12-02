@@ -63,7 +63,9 @@ export default function CancelClient({ signup, cancelToken, timeZone }: Props) {
                 Your spot has been cancelled and we&apos;ve let the organizer know.
                 {askedOthers > 0 && ' We\'ve also asked other volunteers if one of them can take it.'}
               </p>
-              <p className="text-gray-400 text-xs mt-3">Thanks for letting us know in time.</p>
+              <p className="text-gray-400 text-xs mt-3">
+                Thanks for letting us know in time. If you added this shift to your calendar, you can delete it there.
+              </p>
             </div>
           ) : invalid ? (
             <div className="text-center">

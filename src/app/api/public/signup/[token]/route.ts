@@ -3,7 +3,8 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { orgTimeZone } from '@/lib/timezone'
 import { clientIp } from '@/lib/rate-limit'
 import { durableRateLimit } from '@/lib/durable-rate-limit'
-import { cleanVolunteer, sendSignupConfirmation, signUpForShift } from '@/lib/shift-signup'
+import { siteUrl } from '@/lib/site-url'
+import { calendarLinks, cleanVolunteer, sendSignupConfirmation, signUpForShift, type ConfirmedShift } from '@/lib/shift-signup'
 
 // GET — public: fetch event + shifts for the signup page (no auth)
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const { data: event } = await admin
     .from('events')
-    .select('id, title, location, organization_id, organizations(*)')
+    .select('id, title, location, starts_at, ends_at, organization_id, organizations(*)')
     .eq('checkin_token', token)
     .single()
 
@@ -87,14 +88,27 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
 
   // Send confirmation email (non-blocking)
+  // A shift without its own time happens when the event does.
   const org = event.organizations as unknown as { name: string; timezone?: string | null } | null
+  const orgName = org?.name || 'The organization'
+  const confirmed: ConfirmedShift = {
+    shiftTitle: shift.title,
+    eventTitle: event.title,
+    startsAt: shift.starts_at || event.starts_at,
+    endsAt: shift.starts_at ? shift.ends_at : event.ends_at,
+    location: event.location,
+    cancelToken: result.signup.cancel_token,
+  }
   sendSignupConfirmation({
     to: volunteer.email,
     firstName: volunteer.first_name,
-    orgName: org?.name || 'The organization',
+    orgName,
     timeZone: orgTimeZone(org),
-    shifts: [{ shiftTitle: shift.title, eventTitle: event.title, startsAt: shift.starts_at, location: event.location, cancelToken: result.signup.cancel_token }],
+    shifts: [confirmed],
   }).catch(console.error)
 
-  return NextResponse.json({ signup: result.signup }, { status: 201 })
+  return NextResponse.json(
+    { signup: result.signup, calendar: calendarLinks([{ ...confirmed, shiftId: shift.id }], orgName, siteUrl(req)) },
+    { status: 201 },
+  )
 }

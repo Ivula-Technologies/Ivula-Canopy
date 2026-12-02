@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const admin = await createServiceClient()
   const { data: shift } = await admin
     .from('shifts')
-    .select('id, event_id, title, capacity, starts_at')
+    .select('id, event_id, title, capacity, starts_at, ends_at')
     .eq('id', id)
     .eq('organization_id', orgId)
     .maybeSingle()
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (body.notify !== false) {
     const [{ data: event }, { data: org }] = await Promise.all([
-      admin.from('events').select('title, location, starts_at').eq('id', shift.event_id).single(),
+      admin.from('events').select('title, location, starts_at, ends_at').eq('id', shift.event_id).single(),
       admin.from('organizations').select('*').eq('id', orgId).single(),
     ])
     sendSignupConfirmation({
@@ -63,6 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         shiftTitle: shift.title,
         eventTitle: event?.title || '',
         startsAt: shift.starts_at || event?.starts_at,
+        endsAt: shift.starts_at ? shift.ends_at : event?.ends_at,
         location: event?.location,
         cancelToken: result.signup.cancel_token,
       }],
