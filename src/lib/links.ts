@@ -35,6 +35,7 @@ export const links = {
 
   event: (id: string, tab?: 'shifts' | 'attendance') => withQuery(`/events/${id}`, { tab }),
   eventPoster: (id: string) => withQuery('/print/event-poster', { event: id }),
+  eventRoster: (id: string) => withQuery('/print/event-roster', { event: id }),
   eventsThisMonth: () => withQuery('/events', { when: 'this-month' }),
   volunteerSchedule: (show?: 'open') => withQuery('/events/volunteers', { show }),
   volunteerPoster: () => '/print/volunteer-poster',

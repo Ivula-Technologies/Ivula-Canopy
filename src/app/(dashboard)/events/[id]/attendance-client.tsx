@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer, MessageSquare, CalendarPlus } from 'lucide-react'
+import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer, MessageSquare, CalendarPlus, ClipboardList } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -450,6 +450,11 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
               Shifts ({shifts.length}) · {shifts.reduce((s, sh) => s + sh.signup_count, 0)} volunteer{shifts.reduce((s, sh) => s + sh.signup_count, 0) !== 1 ? 's' : ''} signed up
             </h2>
             <div className="flex flex-wrap gap-2">
+              {canEdit && shifts.length > 0 && (
+                <Link href={links.eventRoster(event.id)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                  <ClipboardList className="h-4 w-4" /> Print the roster
+                </Link>
+              )}
               {shifts.some((s) => s.signups.length > 0) && (
                 <Button size="sm" variant="outline" onClick={exportSignups}>Export CSV</Button>
               )}
