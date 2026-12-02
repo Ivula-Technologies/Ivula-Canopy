@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -396,6 +396,11 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
               <Button size="sm" variant="outline" onClick={() => window.open(signupUrl, '_blank')}>
                 <ExternalLink className="h-4 w-4" /> Preview
               </Button>
+              {canEdit && shifts.length > 0 && (
+                <Link href={links.eventPoster(event.id)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                  <Printer className="h-4 w-4" /> Print a poster
+                </Link>
+              )}
             </div>
             {volunteerUrl && (
               <p className="mt-3 border-t border-canopy-200 pt-3 text-xs text-canopy-700">

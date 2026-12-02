@@ -1,0 +1,75 @@
+import { formatTimeIn } from './timezone'
+
+// A printable sign-up poster for one event: the shifts that still need people
+// and a QR code to the event's sign-up page. Churches put it in the lobby or
+// the bulletin, so people who never open an email can still pick a shift.
+
+export const POSTER_MAX_SHIFTS = 10
+
+export type PosterShiftInput = {
+  id: string
+  title: string
+  starts_at: string | null
+  ends_at: string | null
+  capacity: number | null
+}
+
+export type PosterShift = {
+  id: string
+  title: string
+  /** "4:30 PM to 5:30 PM", in the church's time zone; null when the shift has no time. */
+  when: string | null
+  open: number
+}
+
+export type PosterShiftList = {
+  shown: PosterShift[]
+  /** Shifts with open spots that didn't fit on the poster. */
+  more: number
+  /** The event has shifts and every one of them is full. */
+  allFull: boolean
+}
+
+/** Shifts that still need people, earliest first, with how many spots are open. */
+export function posterShifts(
+  shifts: PosterShiftInput[],
+  confirmedByShift: Record<string, number>,
+  timeZone: string,
+): PosterShiftList {
+  const open = shifts
+    .map((s) => ({ shift: s, open: Math.max(0, (s.capacity ?? 0) - (confirmedByShift[s.id] ?? 0)) }))
+    .filter((s) => s.open > 0)
+    .sort((a, b) => {
+      const at = a.shift.starts_at ? Date.parse(a.shift.starts_at) : Infinity
+      const bt = b.shift.starts_at ? Date.parse(b.shift.starts_at) : Infinity
+      return at - bt || a.shift.title.localeCompare(b.shift.title)
+    })
+    .map(({ shift, open }) => ({
+      id: shift.id,
+      title: shift.title,
+      when: shift.starts_at
+        ? shift.ends_at
+          ? `${formatTimeIn(shift.starts_at, timeZone)} to ${formatTimeIn(shift.ends_at, timeZone)}`
+          : formatTimeIn(shift.starts_at, timeZone)
+        : null,
+      open,
+    }))
+  return {
+    shown: open.slice(0, POSTER_MAX_SHIFTS),
+    more: Math.max(0, open.length - POSTER_MAX_SHIFTS),
+    allFull: shifts.length > 0 && open.length === 0,
+  }
+}
+
+/** "Thursday, December 24 at 5:00 PM", in the church's time zone. */
+export function posterWhen(iso: string, timeZone: string): string {
+  const day = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(iso))
+  return `${day} at ${formatTimeIn(iso, timeZone)}`
+}
+
+/** Confirmed sign-ups per shift, from rows of { shift_id }. */
+export function countByShift(rows: { shift_id: string }[]): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const row of rows) counts[row.shift_id] = (counts[row.shift_id] ?? 0) + 1
+  return counts
+}
