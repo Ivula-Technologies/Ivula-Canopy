@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer, MessageSquare, CalendarPlus, ClipboardList } from 'lucide-react'
+import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer, MessageSquare, CalendarPlus, ClipboardList, Heart } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -16,6 +16,7 @@ import { formatDateTimeIn, formatDayIn, formatTimeIn, fromZonedInput, toZonedInp
 import { posterShifts, shareMessage } from '@/lib/event-poster'
 import { coverStatus } from '@/lib/open-spot-ui'
 import { links } from '@/lib/links'
+import { thankYouMessage } from '@/lib/thank-you'
 import type { Event, Attendance, Member, Shift } from '@/types'
 
 interface Props {
@@ -65,6 +66,9 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
   const [copyOpen, setCopyOpen] = useState(false)
   const [addTo, setAddTo] = useState<{ id: string; title: string } | null>(null)
   const [messageOpen, setMessageOpen] = useState(false)
+  const [thanking, setThanking] = useState(false)
+  // When the shifts were loaded, to tell whether the event has started without reading the clock while rendering.
+  const [loadedAt, setLoadedAt] = useState<number | null>(null)
 
   const signupUrl = `${appUrl}/signup/${event.checkin_token}`
 
@@ -82,6 +86,7 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
     const res = await fetch(`/api/events/${event.id}/shifts`)
     if (res.ok) { const { shifts: s } = await res.json(); setShifts(s) }
     setShiftsLoaded(true)
+    setLoadedAt(Date.now())
   }
 
   async function switchToShifts() {
@@ -459,8 +464,13 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
                 <Button size="sm" variant="outline" onClick={exportSignups}>Export CSV</Button>
               )}
               {canEdit && shifts.some((s) => s.signup_count > 0) && (
-                <Button size="sm" variant="outline" onClick={() => setMessageOpen(true)}>
+                <Button size="sm" variant="outline" onClick={() => { setThanking(false); setMessageOpen(true) }}>
                   <Mail className="h-4 w-4" /> Email volunteers
+                </Button>
+              )}
+              {canEdit && shifts.some((s) => s.signup_count > 0) && loadedAt !== null && Date.parse(event.starts_at) <= loadedAt && (
+                <Button size="sm" variant="outline" onClick={() => { setThanking(true); setMessageOpen(true) }}>
+                  <Heart className="h-4 w-4" /> Say thank you
                 </Button>
               )}
               {canEdit && (
@@ -626,9 +636,11 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
       )}
       {canEdit && (
         <MessageVolunteersDialog
+          key={thanking ? 'thanks' : 'message'}
           open={messageOpen}
           onOpenChange={setMessageOpen}
           event={event}
+          preset={thanking ? thankYouMessage({ eventTitle: event.title, volunteerUrl }) : undefined}
           shifts={shifts.map((s) => ({ id: s.id, title: s.title, emails: s.signups.filter((r) => r.status === 'confirmed').map((r) => r.email) }))}
         />
       )}

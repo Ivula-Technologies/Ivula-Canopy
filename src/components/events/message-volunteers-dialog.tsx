@@ -15,16 +15,19 @@ interface Props {
   event: { id: string; title: string }
   /** Each shift with the emails of the people confirmed on it. */
   shifts: { id: string; title: string; emails: string[] }[]
+  /** Text to start from, such as a thank-you after the event. */
+  preset?: { subject: string; message: string }
 }
 
 const ALL = 'all'
 
 // Emails the volunteers on an event, or on one shift of it. Each person gets
 // their own copy, and replies come back to the coordinator.
-export function MessageVolunteersDialog({ open, onOpenChange, event, shifts }: Props) {
+export function MessageVolunteersDialog({ open, onOpenChange, event, shifts, preset }: Props) {
+  const start = preset || { subject: `About ${event.title}`, message: '' }
   const [audience, setAudience] = useState(ALL)
-  const [subject, setSubject] = useState(`About ${event.title}`)
-  const [message, setMessage] = useState('')
+  const [subject, setSubject] = useState(start.subject)
+  const [message, setMessage] = useState(start.message)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState<number | null>(null)
@@ -35,7 +38,7 @@ export function MessageVolunteersDialog({ open, onOpenChange, event, shifts }: P
 
   function close(next: boolean) {
     onOpenChange(next)
-    if (!next) { setSent(null); setError(''); setMessage(''); setAudience(ALL); setSubject(`About ${event.title}`) }
+    if (!next) { setSent(null); setError(''); setMessage(start.message); setAudience(ALL); setSubject(start.subject) }
   }
 
   async function send() {
@@ -55,7 +58,7 @@ export function MessageVolunteersDialog({ open, onOpenChange, event, shifts }: P
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle>Email volunteers</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{preset ? 'Thank your volunteers' : 'Email volunteers'}</DialogTitle></DialogHeader>
         {sent !== null ? (
           <div className="space-y-4">
             <div className="flex gap-3 rounded-lg bg-canopy-50 border border-canopy-200 p-4 text-sm text-canopy-900">
