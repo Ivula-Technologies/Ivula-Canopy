@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getPermissionsFromProfile, PROFILE_WITH_ROLE } from '@/lib/permissions'
 import { SettingsClient } from './settings-client'
-import { planForPriceId } from '@/lib/plans'
+import { planForPriceId, yearlyBillingAvailable } from '@/lib/plans'
 import { syncCheckoutSession } from '@/lib/stripe-sync'
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ session_id?: string }> }) {
@@ -38,6 +38,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       canEditOrg={permissions.manage_staff || permissions.manage_billing}
       currentPlanId={planForPriceId(org?.stripe_price_id)?.id ?? null}
       peopleCount={peopleCount ?? 0}
+      yearlyAvailable={yearlyBillingAvailable()}
     />
   )
 }

@@ -2,9 +2,19 @@ import Link from 'next/link'
 import { PLANS, formatPeopleLimit } from '@/lib/plans'
 import { BOOKING_URL } from '@/lib/booking'
 import { Reveal, Stagger, StaggerItem } from './motion'
+import { SeasonalNote } from './seasonal-note'
+
+// What the volunteer coordinator no longer has to do by hand, on any plan.
+const offYourPlate = [
+  'Texting around on Saturday night to find someone to cover',
+  'Retyping paper sign-up sheets into a spreadsheet',
+  'Sending reminder messages one by one',
+  'Adding up who served, and for how long, for the yearly report',
+]
 
 const included = [
   'Volunteer shifts with public sign-up links and reminders',
+  'Open spots: when someone drops out, others get one tap to take it',
   'QR code check-in and attendance tracking',
   'Kids check-in with name labels and pickup tags',
   'Volunteer hours portal',
@@ -24,6 +34,17 @@ export function LandingPricing() {
             Pick a plan by the size of your community. Try everything free for 14 days, no credit card required.
           </p>
         </Reveal>
+
+        <Reveal delay={0.05} className="mx-auto mt-10 max-w-3xl rounded-2xl bg-canopy-900 p-6 text-sun-50 shadow-sm">
+          <p className="text-sm font-semibold uppercase tracking-wide text-sun-300">Founding church offer</p>
+          <p className="mt-2 text-lg font-semibold">50% off any plan for your first 12 months, plus free setup.</p>
+          <p className="mt-2 text-sm text-canopy-100">
+            We import your people and build your first volunteer schedule with you. Open until 10 churches have joined.
+            Use code <span className="rounded bg-canopy-800 px-1.5 py-0.5 font-mono text-sun-200">FOUNDING50</span> when you choose a plan.
+          </p>
+        </Reveal>
+
+        <SeasonalNote className="mx-auto mt-6 max-w-3xl" />
 
         <Stagger className="mt-12 grid gap-6 md:grid-cols-3" stagger={0.1}>
           {PLANS.map((plan) => {
@@ -61,7 +82,19 @@ export function LandingPricing() {
           })}
         </Stagger>
 
-        <Reveal delay={0.1} className="mx-auto mt-10 max-w-3xl rounded-2xl bg-canopy-50/60 p-6 ring-1 ring-canopy-100">
+        <Reveal delay={0.1} className="mx-auto mt-10 max-w-3xl">
+          <p className="text-center text-sm font-semibold uppercase tracking-wide text-canopy-700">Off your volunteer coordinator&apos;s plate</p>
+          <ul className="mt-4 grid gap-2 text-gray-700 sm:grid-cols-2">
+            {offYourPlate.map((item) => (
+              <li key={item} className="flex gap-2">
+                <span className="text-sun-600">✕</span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </Reveal>
+
+        <Reveal delay={0.1} className="mx-auto mt-8 max-w-3xl rounded-2xl bg-canopy-50/60 p-6 ring-1 ring-canopy-100">
           <p className="text-center text-sm font-semibold uppercase tracking-wide text-canopy-700">Included on every plan</p>
           <ul className="mt-4 grid gap-2 text-gray-700 sm:grid-cols-2">
             {included.map((item) => (

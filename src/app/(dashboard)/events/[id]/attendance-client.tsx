@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X } from 'lucide-react'
+import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +12,7 @@ import { AddVolunteerDialog, type AddedSignup } from '@/components/events/add-vo
 import { MessageVolunteersDialog } from '@/components/events/message-volunteers-dialog'
 import { getInitials } from '@/lib/utils'
 import { formatDateTimeIn, formatTimeIn, fromZonedInput, toZonedInput } from '@/lib/timezone'
+import { coverStatus } from '@/lib/open-spot-ui'
 import { links } from '@/lib/links'
 import type { Event, Attendance, Member, Shift } from '@/types'
 
@@ -47,6 +48,8 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
 
   // Shifts state
   const [shifts, setShifts] = useState<ShiftWithSignups[]>([])
+  const [coverBusy, setCoverBusy] = useState<string | null>(null)
+  const [coverNote, setCoverNote] = useState<Record<string, { text: string; error?: boolean }>>({})
   const [shiftsLoaded, setShiftsLoaded] = useState(false)
   const [shiftOpen, setShiftOpen] = useState(false)
   const [shiftSaving, setShiftSaving] = useState(false)
@@ -139,6 +142,24 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
   async function removeSignup(shiftId: string, signupId: string) {
     const res = await fetch(`/api/shifts/${shiftId}/signups/${signupId}`, { method: 'DELETE' })
     if (res.ok) updateSignups(shiftId, (signups) => signups.map((r) => (r.id === signupId ? { ...r, status: 'cancelled' } : r)))
+  }
+
+  // Emails people who have served before and asks them to take the open spots.
+  async function askForCover(shift: ShiftWithSignups, spotsLeft: number) {
+    if (!confirm(`Email past volunteers and ask them to take the ${spotsLeft === 1 ? 'open spot' : `${spotsLeft} open spots`} on ${shift.title}? Whoever taps first gets it.`)) return
+    setCoverBusy(shift.id)
+    try {
+      const res = await fetch(`/api/shifts/${shift.id}/cover`, { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setShifts((prev) => prev.map((s) => (s.id === shift.id ? { ...s, cover_requested_at: data.askedAt } : s)))
+        setCoverNote((n) => ({ ...n, [shift.id]: { text: `Asked ${data.asked} ${data.asked === 1 ? 'person' : 'people'}. You'll get an email when someone takes it.` } }))
+      } else {
+        setCoverNote((n) => ({ ...n, [shift.id]: { text: data.error || 'Could not send. Please try again.', error: true } }))
+      }
+    } finally {
+      setCoverBusy(null)
+    }
   }
 
   async function deleteShift(id: string) {
@@ -431,6 +452,8 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
             shifts.map((shift) => {
               const confirmed = shift.signups.filter((r) => r.status === 'confirmed')
               const spotsLeft = shift.capacity - confirmed.length
+              const dropped = shift.signups.filter((r) => r.status === 'cancelled')
+              const cover = coverStatus({ ...shift, starts_at: shift.starts_at ?? event.starts_at }, spotsLeft)
               return (
                 <div key={shift.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
                   <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-gray-100">
@@ -447,6 +470,11 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
                     <span className={`text-xs font-medium px-2 py-1 rounded-full ${spotsLeft <= 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
                       {confirmed.length}/{shift.capacity} filled · {spotsLeft > 0 ? `${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} left` : 'Full'}
                     </span>
+                    {canEdit && cover.canAsk && (
+                      <Button size="sm" variant="outline" onClick={() => askForCover(shift, spotsLeft)} loading={coverBusy === shift.id} title="Email past volunteers and ask them to take the open spots">
+                        <Megaphone className="h-4 w-4" /> Ask for cover
+                      </Button>
+                    )}
                     {canEdit && (
                       <Button size="sm" variant="outline" onClick={() => setAddTo({ id: shift.id, title: shift.title })}>
                         <UserPlus className="h-4 w-4" /> Add
@@ -458,6 +486,20 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
                       </button>
                     )}
                   </div>
+                  {(coverNote[shift.id] || cover.note || dropped.length > 0) && (
+                    <div className="px-4 py-2 text-xs border-b border-gray-100 bg-gray-50 space-y-0.5">
+                      {coverNote[shift.id] ? (
+                        <p className={coverNote[shift.id].error ? 'text-red-600' : 'text-emerald-700'}>{coverNote[shift.id].text}</p>
+                      ) : cover.note ? (
+                        <p className="text-gray-500">{cover.note}</p>
+                      ) : null}
+                      {dropped.length > 0 && (
+                        <p className="text-gray-400">
+                          Dropped: {dropped.map((r) => `${r.first_name} ${r.last_name.slice(0, 1)}.`).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {confirmed.length === 0 ? (
                     <p className="text-xs text-gray-400 px-4 py-3">No sign-ups yet.</p>
                   ) : (

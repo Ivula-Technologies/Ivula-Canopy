@@ -21,6 +21,7 @@ Once 015 is in, `/api/health` lists any file that still has not been run under `
 | 013_volunteer_link.sql | One sign-up link per organization for every upcoming shift |
 | 014_kids_checkin.sql | Kids check-in: children's records, check-ins and pickup codes |
 | 015_reliability.sql | Sign-up and email limits kept in the database, daily job heartbeats for /api/health, faster lookups, and the SQL check /api/health uses |
+| 016_open_spots.sql | Open spots: remembers when a shift last asked past volunteers to cover it, and who asked to stop those emails |
 
 `supabase/dangerous/reset_all_data.sql` deletes everything and is only for a
 throwaway test project. It is kept out of this folder so nobody runs it by

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createCheckoutSession } from '@/lib/stripe'
 import { ensureStripeCustomer } from '@/lib/stripe-customer'
-import { isPlanId, priceIdForPlan } from '@/lib/plans'
+import { isBillingInterval, isPlanId, priceIdForPlan } from '@/lib/plans'
 import { getUserAccess } from '@/lib/permissions'
 import { reportError } from '@/lib/monitoring'
 
@@ -13,7 +13,11 @@ export async function POST(_req: NextRequest) {
     }
     const body = await _req.json().catch(() => ({}))
     const plan = isPlanId(body?.plan) ? body.plan : 'starter'
-    const priceId = priceIdForPlan(plan)
+    const interval = isBillingInterval(body?.interval) ? body.interval : 'month'
+    const priceId = priceIdForPlan(plan, interval)
+    if (!priceId && interval === 'year') {
+      return NextResponse.json({ error: 'Yearly billing isn\'t available yet. Please choose monthly.' }, { status: 400 })
+    }
     if (!priceId) {
       return NextResponse.json({ error: `Billing is not configured (missing price ID for the ${plan} plan).` }, { status: 500 })
     }

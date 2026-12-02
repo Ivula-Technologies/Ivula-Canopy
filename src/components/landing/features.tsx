@@ -9,7 +9,7 @@ const features = [
   {
     title: 'Volunteer Scheduling',
     description:
-      'Post shifts, share one sign-up link for every opening, send reminders automatically, and email the people on each roster.',
+      'Post shifts, share one sign-up link for every opening, and send reminders automatically. When someone drops out, the open spot goes to your other volunteers to claim with one tap.',
   },
   {
     title: 'Events & Attendance',
