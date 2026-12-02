@@ -29,7 +29,8 @@ type Starter = {
 export const STARTERS: Record<StarterKey, Starter> = {
   sunday: {
     title: 'Sunday Worship',
-    description: 'Our Sunday service. Change the time, add a location or rename the shifts to match how your church does Sunday.',
+    // Volunteers read this on the sign-up page, so it speaks to them.
+    description: 'Thank you for serving on Sunday! Please arrive a few minutes before your shift starts.',
     eventType: 'service',
     startTime: '10:00',
     minutes: 90,
@@ -44,7 +45,7 @@ export const STARTERS: Record<StarterKey, Starter> = {
   },
   'christmas-eve': {
     title: 'Christmas Eve Candlelight Service',
-    description: 'Our Christmas Eve service. Add a second service by repeating this event, or change the time to match yours.',
+    description: 'Thank you for helping us welcome everyone on Christmas Eve! Please arrive a few minutes before your shift starts.',
     eventType: 'service',
     startTime: '17:00',
     minutes: 75,
