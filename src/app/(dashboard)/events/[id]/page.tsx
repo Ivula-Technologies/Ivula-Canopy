@@ -39,6 +39,7 @@ export default async function EventDetailPage({
 
   return (
     <AttendanceClient
+      key={event.id}
       event={event}
       members={members || []}
       initialAttendance={attended || []}

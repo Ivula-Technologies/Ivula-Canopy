@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer, MessageSquare } from 'lucide-react'
+import { ArrowLeft, Check, Search, Users, Clock, MapPin, Plus, Trash2, Copy, ExternalLink, Download, UserPlus, Repeat, Mail, X, Megaphone, Printer, MessageSquare, CalendarPlus } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RepeatEventDialog } from '@/components/events/repeat-event-dialog'
+import { CopyEventDialog } from '@/components/events/copy-event-dialog'
 import { AddVolunteerDialog, type AddedSignup } from '@/components/events/add-volunteer-dialog'
 import { MessageVolunteersDialog } from '@/components/events/message-volunteers-dialog'
 import { getInitials } from '@/lib/utils'
@@ -61,6 +62,7 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
   const [importing, setImporting] = useState(false)
   const [importMsg, setImportMsg] = useState('')
   const [repeatOpen, setRepeatOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
   const [addTo, setAddTo] = useState<{ id: string; title: string } | null>(null)
   const [messageOpen, setMessageOpen] = useState(false)
 
@@ -275,9 +277,14 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
               )}
             </div>
             {canEdit && (
-              <Button size="sm" variant="outline" className="mt-3" onClick={() => setRepeatOpen(true)}>
-                <Repeat className="h-4 w-4" /> Repeat this event
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => setCopyOpen(true)}>
+                  <CalendarPlus className="h-4 w-4" /> Add another service time
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setRepeatOpen(true)}>
+                  <Repeat className="h-4 w-4" /> Repeat this event
+                </Button>
+              </div>
             )}
           </div>
           <div className="flex items-center gap-6">
@@ -588,7 +595,10 @@ export function AttendanceClient({ event, members, initialAttendance, orgId, can
       </Dialog>
 
       {canEdit && (
-        <RepeatEventDialog open={repeatOpen} onOpenChange={setRepeatOpen} event={event} timeZone={timeZone} />
+        <>
+          <RepeatEventDialog open={repeatOpen} onOpenChange={setRepeatOpen} event={event} timeZone={timeZone} />
+          <CopyEventDialog open={copyOpen} onOpenChange={setCopyOpen} event={event} timeZone={timeZone} />
+        </>
       )}
       {canEdit && addTo && (
         <AddVolunteerDialog
