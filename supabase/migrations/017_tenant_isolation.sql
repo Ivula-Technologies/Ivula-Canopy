@@ -7,7 +7,10 @@
 --    the same organization. Before this, a form could send another church's
 --    id and pages would then show that church's names. One trigger function
 --    checks every link listed in canopy_tenant_links(). To protect a new
---    table, add its links there and run this file again.
+--    table, add its links there and run this file again. A member's login
+--    (members.profile_id) follows the same rule, and when a login moves to
+--    another church or is removed, the old church's member record lets go of
+--    it.
 -- 2. The old "public check-in" policy let any signed-in login, even a
 --    view-only one, file attendance rows under another organization. QR
 --    check-in goes through the server, which checks the event's token, so
@@ -52,8 +55,13 @@ as $$
     ('children',       'guardian_member_id',    'members'),
     ('child_checkins', 'child_id',              'children'),
     ('child_checkins', 'event_id',              'events'),
-    ('profiles',       'role_id',               'roles')
+    ('profiles',       'role_id',               'roles'),
+    ('members',        'profile_id',            'profiles')
 $$;
+-- Not listed on purpose: created_by, actor_id, checked_in_by and
+-- checked_out_by. The server fills them with whoever is signed in, and they
+-- record who did something at the time, so they stay correct after that
+-- person later joins another church.
 
 -- Trigger arguments come in pairs: column, referenced table. Runs as the
 -- table owner so it sees the referenced row whoever is writing.
@@ -153,6 +161,41 @@ create trigger team_memberships_same_org
   before insert or update of team_id, member_id on public.team_memberships
   for each row execute function public.canopy_team_membership_same_org();
 
+-- A login can leave a church (removed from staff) and later join another one.
+-- When its organization changes, member records elsewhere let go of it, so a
+-- member is only ever linked to a login of their own church. Nothing in the
+-- app reads this link to decide access; it only records who has a login.
+create or replace function public.canopy_profile_moved()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.members
+     set profile_id = null
+   where profile_id = new.id
+     and organization_id is distinct from new.organization_id;
+  return new;
+end;
+$$;
+
+revoke all on function public.canopy_profile_moved() from public, anon, authenticated;
+
+drop trigger if exists profiles_moved_unlink_members on public.profiles;
+create trigger profiles_moved_unlink_members
+  after update of organization_id on public.profiles
+  for each row
+  when (old.organization_id is distinct from new.organization_id)
+  execute function public.canopy_profile_moved();
+
+-- The same clean-up for logins that moved before this file ran.
+update public.members m
+   set profile_id = null
+  from public.profiles p
+ where p.id = m.profile_id
+   and p.organization_id is distinct from m.organization_id;
+
 -- 2. Public check-in goes through the server only -----------------------------
 
 drop policy if exists "attendance_public_checkin" on public.attendance;
@@ -196,6 +239,9 @@ begin
   end loop;
   if not exists (select 1 from pg_trigger where tgname = 'team_memberships_same_org') then
     problems := problems || 'The same-church check is missing on team_memberships'::text;
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'profiles_moved_unlink_members') then
+    problems := problems || 'The login clean-up is missing on profiles'::text;
   end if;
 
   for r in select * from public.canopy_tenant_links() loop
@@ -255,6 +301,7 @@ as $$
          then '016_open_spots.sql' end,
     case when to_regprocedure('public.canopy_tenant_check()') is null
           or not exists (select 1 from pg_trigger where tgname = 'tasks_same_org')
+          or not exists (select 1 from pg_trigger where tgname = 'profiles_moved_unlink_members')
           or exists (select 1 from pg_policies
                      where schemaname = 'public' and tablename = 'attendance' and policyname = 'attendance_public_checkin')
          then '017_tenant_isolation.sql' end
