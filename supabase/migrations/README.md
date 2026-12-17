@@ -22,6 +22,7 @@ Once 015 is in, `/api/health` lists any file that still has not been run under `
 | 014_kids_checkin.sql | Kids check-in: children's records, check-ins and pickup codes |
 | 015_reliability.sql | Sign-up and email limits kept in the database, daily job heartbeats for /api/health, faster lookups, and the SQL check /api/health uses |
 | 016_open_spots.sql | Open spots: remembers when a shift last asked past volunteers to cover it and who asked to stop those emails, and never lets a shift take more confirmed volunteers than it has spots |
+| 017_tenant_isolation.sql | Keeps each church's data inside its own organization in the database: a row can only link to records of the same organization, the old public check-in policy is gone, visitors who aren't signed in can't touch any table, and `/api/health` reports anything that breaks these rules under `tenant` |
 
 `supabase/dangerous/reset_all_data.sql` deletes everything and is only for a
 throwaway test project. It is kept out of this folder so nobody runs it by

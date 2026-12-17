@@ -3,6 +3,7 @@ import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getPermissionsFromProfile, PROFILE_WITH_ROLE } from '@/lib/permissions'
 import { enforceSubscription } from '@/lib/subscription-guard'
 import { nullifyEmptyStrings } from '@/lib/utils'
+import { otherOrgRecord } from '@/lib/tenant'
 
 export async function GET() {
   const supabase = await createClient()
@@ -43,6 +44,8 @@ export async function POST(req: NextRequest) {
 
   const admin = await createServiceClient()
   const body = nullifyEmptyStrings(await req.json())
+  const foreign = await otherOrgRecord(admin, orgId, body, { team_id: 'teams', assigned_to_member_id: 'members' })
+  if (foreign) return foreign
   const { data: task, error } = await admin
     .from('tasks')
     .insert({ ...body, organization_id: orgId, created_by: user.id })

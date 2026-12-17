@@ -28,6 +28,7 @@ so nothing needs watching day to day.
 | --- | --- | --- |
 | A payment applied twice, out of order, or lost | The Stripe webhook re-reads the subscription from Stripe every time, so repeats and late events are harmless. The return from Checkout saves the plan too. Stripe calls retry network blips with the same idempotency key, and a double click can't create two Stripe customers. | Nothing. Stripe retries failed webhooks for 3 days and emails you if they keep failing. |
 | A script filling shifts with fake sign-ups or sending floods of email | Public sign-ups, "cancel my spot" and volunteer messages are limited per internet address and per link. The counts live in the database (SQL 015), so a restart or a second server process doesn't reset them. If the database can't be reached the limits fall back to memory, so real volunteers are never blocked by the limiter itself. | Nothing. |
+| One church seeing or changing another church's data | Every church is an organization in one shared database. Row level security lets a signed-in person read only their own organization; every write goes through the server, which uses the signed-in person's organization, never one sent from the browser. Since SQL 017 the database also refuses any row that links to another organization's record (a task's team, a donation's donor, a shift's event), and visitors who aren't signed in can't touch any table. `/api/health` fails and lists the problem under `tenant` if any of this ever breaks. | Nothing. |
 | An error nobody sees | Every server error is logged as one JSON line (cPanel keeps it in the app's `stderr.log`) and emailed to `ALERT_EMAIL`. The same error is emailed at most once an hour, 20 alerts a day at most. | Set `ALERT_EMAIL` once. |
 | The site down, a setting missing, SQL not run, reminders stopped | `/api/health` answers 503 and says which: `missing` settings, `database`, `sqlNotRun`, or a daily job that is `late` (no run for 26 hours) or `failing`. `build` shows which commit is live. | Point UptimeRobot at it once. |
 | Losing data | Every night GitHub saves an encrypted copy of the whole database for 30 days. | Add two GitHub secrets once. |
@@ -35,7 +36,7 @@ so nothing needs watching day to day.
 
 ## One-time setup (about 20 minutes)
 
-1. **SQL.** In Supabase > SQL editor, run any of `supabase/migrations/010` to `016` that the live database doesn't have, in order. After 015, `/api/health` lists anything still missing under `sqlNotRun`.
+1. **SQL.** In Supabase > SQL editor, run any of `supabase/migrations/010` to `017` that the live database doesn't have, in order. After 015, `/api/health` lists anything still missing under `sqlNotRun`.
 2. **Alerts.** cPanel > Setup Node.js App > Canopy > add `ALERT_EMAIL` = the inbox you read. Restart.
 3. **Backups.** GitHub > Ivula-Canopy > Settings > Secrets and variables > Actions > New repository secret:
    - `SUPABASE_DB_URL`: Supabase > Connect > **Session pooler** connection string, with the database password filled in. (The "Direct connection" string doesn't work from GitHub.)
@@ -59,6 +60,7 @@ A yearly church gets the same people limit as the monthly plan of the same name.
 - `missing`: add those settings in cPanel > Setup Node.js App, then Restart.
 - `database: "error"`: check status.supabase.com, and whether the Supabase project is paused (free projects pause after a week with no activity; Restore project).
 - `sqlNotRun`: run those files in the Supabase SQL editor, in order.
+- `tenant`: something lets one church's data reach another. Don't ignore it: each line names the table, and the fix belongs in a code change, so open an issue with the line.
 - `jobs` says `late`: the cPanel cron line is gone or wrong. cPanel > Cron Jobs should have both daily lines.
 - `jobs` says `failing`: the alert email has the error.
 - The page doesn't load at all: cPanel > Setup Node.js App > Restart. If it still fails, read `stderr.log` in the app folder.

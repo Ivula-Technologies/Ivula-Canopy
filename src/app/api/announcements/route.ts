@@ -4,6 +4,7 @@ import { nullifyEmptyStrings } from '@/lib/utils'
 import { sendAnnouncementEmail } from '@/lib/email'
 import { getUserAccess } from '@/lib/permissions'
 import { enforceSubscription } from '@/lib/subscription-guard'
+import { otherOrgRecord } from '@/lib/tenant'
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient()
@@ -23,10 +24,8 @@ export async function POST(req: NextRequest) {
   const { send_email, ...rest } = await req.json()
   const body = nullifyEmptyStrings(rest)
   // A team from another organization would email that organization's members.
-  if (body.team_id) {
-    const { data: team } = await admin.from('teams').select('id').eq('id', body.team_id).eq('organization_id', orgId).maybeSingle()
-    if (!team) return NextResponse.json({ error: 'Team not found' }, { status: 404 })
-  }
+  const foreign = await otherOrgRecord(admin, orgId, body, { team_id: 'teams' })
+  if (foreign) return foreign
   const { data: announcement, error } = await admin
     .from('announcements')
     .insert({ ...body, organization_id: orgId, created_by: user.id })

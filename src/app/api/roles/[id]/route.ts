@@ -13,14 +13,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!access.permissions.manage_staff) {
     return NextResponse.json({ error: 'You do not have permission to manage roles' }, { status: 403 })
   }
-
-  const { data: profile } = await supabase
-    .from('profiles').select('organization_id').eq('id', user.id).single()
+  const orgId = access.organizationId
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const admin = await createServiceClient()
 
   // Don't allow editing the system Administrator role's permissions (keeps an org from locking itself out)
-  const { data: existing } = await admin.from('roles').select('is_system').eq('id', id).single()
+  const { data: existing } = await admin.from('roles').select('is_system').eq('id', id).eq('organization_id', orgId).maybeSingle()
   if (!existing) return NextResponse.json({ error: 'Role not found' }, { status: 404 })
 
   const body = await req.json() as { name?: string; description?: string } & Record<string, boolean>
@@ -38,7 +37,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .from('roles')
     .update(update)
     .eq('id', id)
-    .eq('organization_id', profile!.organization_id)
+    .eq('organization_id', orgId)
     .select()
     .single()
 
@@ -60,13 +59,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!access.permissions.manage_staff) {
     return NextResponse.json({ error: 'You do not have permission to manage roles' }, { status: 403 })
   }
-
-  const { data: profile } = await supabase
-    .from('profiles').select('organization_id').eq('id', user.id).single()
+  const orgId = access.organizationId
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const admin = await createServiceClient()
-  const { data: existing } = await admin.from('roles').select('is_system').eq('id', id).single()
-  if (existing?.is_system) {
+  const { data: existing } = await admin.from('roles').select('is_system').eq('id', id).eq('organization_id', orgId).maybeSingle()
+  if (!existing) return NextResponse.json({ error: 'Role not found' }, { status: 404 })
+  if (existing.is_system) {
     return NextResponse.json({ error: 'The Administrator role cannot be deleted' }, { status: 400 })
   }
 
@@ -74,7 +73,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     .from('roles')
     .delete()
     .eq('id', id)
-    .eq('organization_id', profile!.organization_id)
+    .eq('organization_id', orgId)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })

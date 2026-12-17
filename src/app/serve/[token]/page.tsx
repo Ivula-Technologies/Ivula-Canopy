@@ -43,10 +43,11 @@ export default async function ServePage({ params }: { params: Promise<{ token: s
         admin
           .from('shifts')
           .select('id, event_id, title, description, starts_at, ends_at, capacity')
+          .eq('organization_id', org.id)
           .in('event_id', eventIds)
           .order('starts_at', { ascending: true, nullsFirst: true })
           .order('created_at'),
-        admin.from('shift_signups').select('shift_id').in('event_id', eventIds).eq('status', 'confirmed'),
+        admin.from('shift_signups').select('shift_id').eq('organization_id', org.id).in('event_id', eventIds).eq('status', 'confirmed'),
       ])
     : [{ data: [] }, { data: [] }]
 

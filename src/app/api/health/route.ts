@@ -8,6 +8,8 @@ export const dynamic = 'force-dynamic'
 // - the required settings are present (names only, never values),
 // - the database answers,
 // - every Canopy SQL file has been run (sqlNotRun lists any that weren't),
+// - each church's data stays inside its own organization (tenant lists any
+//   table with row level security off or rows linked to another church),
 // - no daily cron job has stopped running or keeps failing.
 // A job that has never run yet doesn't fail the check, so a new install
 // isn't flagged before its first night; job status that can't be read does.
@@ -29,6 +31,7 @@ const RECOMMENDED = ['ALERT_EMAIL']
 
 const LATEST_SQL = '015_reliability.sql'
 const OPEN_SPOTS_SQL = '016_open_spots.sql'
+const TENANT_SQL = '017_tenant_isolation.sql'
 
 export async function GET() {
   const missing = REQUIRED.filter((name) => !process.env[name])
@@ -39,6 +42,7 @@ export async function GET() {
 
   let database = 'skipped'
   let sqlNotRun: string[] = []
+  let tenant: string[] = []
   let jobs: Record<string, string> | 'unknown' = 'unknown'
 
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -48,9 +52,10 @@ export async function GET() {
       database = error ? 'error' : 'ok'
 
       if (database === 'ok') {
-        const [schema, jobStatuses] = await Promise.all([
+        const [schema, jobStatuses, tenantCheck] = await Promise.all([
           supabase.rpc('canopy_schema_check'),
           readJobStatuses(supabase),
+          supabase.rpc('canopy_tenant_check'),
         ])
         // canopy_schema_check() itself arrives with 015, so if it is missing
         // the earlier files can't be checked yet: run them in order.
@@ -63,6 +68,12 @@ export async function GET() {
           const probe = await supabase.from('open_spot_optouts').select('email', { head: true, count: 'exact' }).limit(1)
           if (probe.error) sqlNotRun.push(OPEN_SPOTS_SQL)
         }
+        // 017 brings canopy_tenant_check(); until it runs, ask for the file.
+        if (tenantCheck.error) {
+          if (!schema.error && !sqlNotRun.includes(TENANT_SQL)) sqlNotRun.push(TENANT_SQL)
+        } else {
+          tenant = (tenantCheck.data as string[] | null) ?? []
+        }
         if (jobStatuses) jobs = jobStatuses
       }
     } catch {
@@ -73,7 +84,7 @@ export async function GET() {
   // 'unknown' means job_runs couldn't be read, so nobody would notice the
   // reminders stopping: that counts as a failure too.
   const jobsOk = jobs !== 'unknown' && Object.values(jobs).every((s) => s === 'ok' || s === 'not_run_yet')
-  const ok = missing.length === 0 && database === 'ok' && sqlNotRun.length === 0 && jobsOk
+  const ok = missing.length === 0 && database === 'ok' && sqlNotRun.length === 0 && tenant.length === 0 && jobsOk
   return NextResponse.json(
     {
       ok,
@@ -81,6 +92,7 @@ export async function GET() {
       missing,
       recommended,
       sqlNotRun,
+      tenant,
       jobs,
       build: process.env.CANOPY_BUILD || 'dev',
       time: new Date().toISOString(),
