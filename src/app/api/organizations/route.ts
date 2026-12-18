@@ -96,26 +96,25 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // Link admin profile to org and create their member record in parallel
-    const [profileUpdate, memberInsert] = await Promise.all([
-      supabase
-        .from('profiles')
-        .update({
-          organization_id: org.id,
-          full_name: adminName,
-          role: 'org_admin',
-          role_id: adminRoleId,
-        })
-        .eq('id', adminId),
-      supabase.from('members').insert({
+    // Link the admin's login to the org first: the database only lets a
+    // member record point at a login of the same organization (017).
+    const profileUpdate = await supabase
+      .from('profiles')
+      .update({
         organization_id: org.id,
-        profile_id: adminId,
-        first_name: adminName?.split(' ')[0] || 'Admin',
-        last_name: adminName?.split(' ').slice(1).join(' ') || '',
-        email: adminEmail,
-        status: 'active',
-      }),
-    ])
+        full_name: adminName,
+        role: 'org_admin',
+        role_id: adminRoleId,
+      })
+      .eq('id', adminId)
+    const memberInsert = await supabase.from('members').insert({
+      organization_id: org.id,
+      profile_id: profileUpdate.error ? null : adminId,
+      first_name: adminName?.split(' ')[0] || 'Admin',
+      last_name: adminName?.split(' ').slice(1).join(' ') || '',
+      email: adminEmail,
+      status: 'active',
+    })
 
     if (profileUpdate.error) await reportError('POST /api/organizations profile', profileUpdate.error.message, { org: org.id })
     if (memberInsert.error) await reportError('POST /api/organizations member', memberInsert.error.message, { org: org.id })

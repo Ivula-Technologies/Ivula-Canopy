@@ -23,6 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     .from('shifts')
     .select('id, title, description, starts_at, ends_at, capacity')
     .eq('event_id', event.id)
+    .eq('organization_id', event.organization_id)
     .order('starts_at', { ascending: true, nullsFirst: true })
     .order('created_at')
 
@@ -31,6 +32,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     .from('shift_signups')
     .select('shift_id')
     .eq('event_id', event.id)
+    .eq('organization_id', event.organization_id)
     .eq('status', 'confirmed')
 
   const countMap: Record<string, number> = {}
@@ -80,7 +82,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     .select('id, title, capacity, starts_at, ends_at')
     .eq('id', body.shift_id)
     .eq('event_id', event.id)
-    .single()
+    .eq('organization_id', event.organization_id)
+    .maybeSingle()
 
   if (!shift) return NextResponse.json({ error: 'Shift not found' }, { status: 404 })
 

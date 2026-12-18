@@ -11,16 +11,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const access = await getUserAccess(supabase, user.id)
   if (!access.permissions.manage_staff) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-
-  const { data: profile } = await supabase
-    .from('profiles').select('organization_id').eq('id', user.id).single()
+  const orgId = access.organizationId
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const { role_id } = await req.json() as { role_id: string }
   if (!role_id) return NextResponse.json({ error: 'Role is required' }, { status: 400 })
 
   const admin = await createServiceClient()
   const { data: role } = await admin
-    .from('roles').select('id, manage_billing').eq('id', role_id).eq('organization_id', profile!.organization_id).single()
+    .from('roles').select('id, manage_billing').eq('id', role_id).eq('organization_id', orgId).maybeSingle()
   if (!role) return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
 
   // Keep the coarse text role roughly in sync for legacy RLS / super_admin checks
@@ -30,7 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     .from('profiles')
     .update({ role_id, role: coarse })
     .eq('id', id)
-    .eq('organization_id', profile!.organization_id)
+    .eq('organization_id', orgId)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })
@@ -47,16 +46,15 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   const access = await getUserAccess(supabase, user.id)
   if (!access.permissions.manage_staff) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-
-  const { data: profile } = await supabase
-    .from('profiles').select('organization_id').eq('id', user.id).single()
+  const orgId = access.organizationId
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const admin = await createServiceClient()
   const { error } = await admin
     .from('profiles')
     .update({ organization_id: null, role_id: null, is_active: false })
     .eq('id', id)
-    .eq('organization_id', profile!.organization_id)
+    .eq('organization_id', orgId)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })

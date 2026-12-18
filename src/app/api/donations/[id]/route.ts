@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getPermissionsFromProfile, PROFILE_WITH_ROLE } from '@/lib/permissions'
 import { nullifyEmptyStrings, pickAllowedFields } from '@/lib/utils'
+import { otherOrgRecord } from '@/lib/tenant'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -19,6 +20,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const admin = await createServiceClient()
   const body = pickAllowedFields(nullifyEmptyStrings(await req.json()), ['donor_id', 'amount', 'currency', 'donated_at', 'method', 'campaign', 'notes', 'is_anonymous', 'receipt_number'])
+  const foreign = await otherOrgRecord(admin, orgId, body, { donor_id: 'donors' })
+  if (foreign) return foreign
   const { data: donation, error } = await admin.from('donations').update(body).eq('id', id).eq('organization_id', orgId).select().single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ donation })

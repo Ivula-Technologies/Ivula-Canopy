@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { nullifyEmptyStrings, pickAllowedFields } from '@/lib/utils'
 import { getUserAccess } from '@/lib/permissions'
+import { otherOrgRecord } from '@/lib/tenant'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -16,6 +17,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const admin = await createServiceClient()
   const body = pickAllowedFields(nullifyEmptyStrings(await req.json()), ['team_id', 'title', 'body', 'is_pinned', 'expires_at'])
+  const foreign = await otherOrgRecord(admin, orgId, body, { team_id: 'teams' })
+  if (foreign) return foreign
   const { data: announcement, error } = await admin
     .from('announcements')
     .update(body)

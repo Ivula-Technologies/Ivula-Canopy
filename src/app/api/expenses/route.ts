@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getPermissionsFromProfile, PROFILE_WITH_ROLE } from '@/lib/permissions'
 import { enforceSubscription } from '@/lib/subscription-guard'
+import { otherOrgRecord } from '@/lib/tenant'
 
 export async function GET(_req: NextRequest) {
   const supabase = await createClient()
@@ -34,14 +35,17 @@ export async function POST(req: NextRequest) {
     .from('profiles')
     .select(PROFILE_WITH_ROLE)
     .eq('id', user.id).single()
-  const { permissions } = getPermissionsFromProfile(profile)
+  const { permissions, organizationId: orgId } = getPermissionsFromProfile(profile)
   if (!permissions.manage_events) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const admin = await createServiceClient()
   const body = await req.json()
+  const foreign = await otherOrgRecord(admin, orgId, body, { event_id: 'events' })
+  if (foreign) return foreign
   const { data: expense, error } = await admin
     .from('expenses')
-    .insert({ ...body, organization_id: profile.organization_id, created_by: user.id })
+    .insert({ ...body, organization_id: orgId, created_by: user.id })
     .select('*, event:events(title)')
     .single()
 
