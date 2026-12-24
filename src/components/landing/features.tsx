@@ -14,7 +14,7 @@ const features = [
   {
     title: 'Events & Attendance',
     description:
-      'Set up Sunday or Christmas Eve in one click, copy it to each service time or repeat it every week, check people in with a QR code, and see which programs keep people connected.',
+      'Set up Sunday, Christmas Eve or Easter in one click, copy it to each service time or repeat it every week, check people in with a QR code, and see which programs keep people connected.',
   },
   {
     title: 'Kids Check-in',

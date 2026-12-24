@@ -24,6 +24,27 @@ export function easterSunday(year: number): [number, number] {
   return [month, day]
 }
 
+/**
+ * Easter planning starts well before the season line does: churches build
+ * their Good Friday and Easter Sunday schedules from January, so the Easter
+ * starters and the Easter page count down over the last twelve weeks.
+ */
+export const EASTER_PLANNING_DAYS = 84
+
+/** Whole days from a calendar date to that year's Easter Sunday (negative once it has passed). */
+export function daysUntilEaster(date: Date): number {
+  const y = date.getFullYear()
+  const [em, ed] = easterSunday(y)
+  return Math.round((Date.UTC(y, em - 1, ed) - Date.UTC(y, date.getMonth(), date.getDate())) / 86_400_000)
+}
+
+/** The next Easter Sunday on or after a calendar date, as a UTC midnight Date. */
+export function nextEasterSunday(date: Date): Date {
+  const y = daysUntilEaster(date) >= 0 ? date.getFullYear() : date.getFullYear() + 1
+  const [em, ed] = easterSunday(y)
+  return new Date(Date.UTC(y, em - 1, ed))
+}
+
 /** Nov 1 to Dec 24 is Christmas; the six weeks up to Easter Sunday are Easter. */
 export function seasonFor(date: Date): Season {
   const y = date.getFullYear()

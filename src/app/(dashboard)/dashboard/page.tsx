@@ -9,7 +9,7 @@ import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { addDaysInZone, dateBadgeIn, formatDayIn, formatTimeIn, monthRangeInZone, orgTimeZone, startOfDayInZone } from '@/lib/timezone'
-import { availableStarters } from '@/lib/starter-schedules'
+import { availableStarters, HOLIDAY_STARTERS } from '@/lib/starter-schedules'
 import { StarterScheduleButtons, type StarterOption } from '@/components/events/starter-schedule-buttons'
 import { getPermissionsFromProfile, PROFILE_WITH_ROLE } from '@/lib/permissions'
 import { hasSubscription } from '@/lib/subscription'
@@ -37,10 +37,10 @@ export default async function DashboardPage() {
   // "This month" in the church's own time zone, the same edges the lists these boxes open use.
   const monthStart = monthRangeInZone(now, timeZone).start
 
-  // Ready-made schedules (this Sunday, and Christmas Eve in season) for people who plan events.
+  // Ready-made schedules (this Sunday, plus Christmas Eve, Good Friday and Easter in season) for people who plan events.
   const starters = permissions.manage_events ? availableStarters(now, timeZone) : []
-  const christmasEve = starters.find((s) => s.key === 'christmas-eve')
-  const christmasDay = christmasEve ? startOfDayInZone(new Date(christmasEve.event.starts_at), timeZone) : null
+  const holidays = starters.filter((s) => HOLIDAY_STARTERS.includes(s.key))
+  const holidayDays = holidays.map((s) => startOfDayInZone(new Date(s.event.starts_at), timeZone))
 
   // Parallel data fetches
   const [
@@ -59,7 +59,7 @@ export default async function DashboardPage() {
     { count: totalShifts },
     { count: staffCount },
     { data: nextEvent },
-    { count: christmasEveEvents },
+    holidayEventCounts,
   ] = await Promise.all([
     supabase.from('members').select('*', { count: 'exact', head: true }).eq('organization_id', orgId),
     supabase.from('members').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).eq('status', 'active'),
@@ -77,11 +77,12 @@ export default async function DashboardPage() {
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('organization_id', orgId),
     // The event the setup steps point at: the next one, or else the newest.
     supabase.from('events').select('id').eq('organization_id', orgId).order('starts_at', { ascending: false }).limit(1).maybeSingle(),
-    // Whether anything is planned on Christmas Eve yet.
-    christmasDay
-      ? supabase.from('events').select('id', { count: 'exact', head: true }).eq('organization_id', orgId)
-          .gte('starts_at', christmasDay).lt('starts_at', addDaysInZone(christmasDay, 1, timeZone) ?? christmasDay)
-      : Promise.resolve({ count: 0 }),
+    // Whether anything is planned yet on each holiday in season.
+    Promise.all(holidayDays.map(async (day) => {
+      const { count } = await supabase.from('events').select('id', { count: 'exact', head: true }).eq('organization_id', orgId)
+        .gte('starts_at', day).lt('starts_at', addDaysInZone(day, 1, timeZone) ?? day)
+      return count || 0
+    })),
   ])
 
   const eventLink = (upcomingEvents?.[0]?.id ?? nextEvent?.id) ? `/events/${upcomingEvents?.[0]?.id ?? nextEvent?.id}?tab=shifts` : '/events'
@@ -104,9 +105,12 @@ export default async function DashboardPage() {
     shiftCount: s.shifts.length,
   })
   // With no events yet, every ready-made schedule sits in the setup card.
-  // After that, only Christmas Eve is offered, until something is planned that day.
+  // After that, only the holidays in season are offered, each until something is planned that day.
   const firstStarters = (totalEvents || 0) === 0 ? starters.map(starterOption) : []
-  const christmasStarter = (totalEvents || 0) > 0 && christmasEve && (christmasEveEvents || 0) === 0 ? starterOption(christmasEve) : null
+  const holidayStarters = (totalEvents || 0) > 0 ? holidays.filter((_, i) => holidayEventCounts[i] === 0).map(starterOption) : []
+  const holidayIntro = holidayStarters.some((o) => o.key === 'christmas-eve')
+    ? 'Christmas Eve is coming. Set up the service and its volunteer shifts in one click, then add your other service times from the event.'
+    : 'Easter is coming. Set up Good Friday and Easter Sunday with their volunteer shifts in one click, then add your other service times from each event.'
   const showSetup = setupSteps.length > 0 && stepsDone < setupSteps.length
 
   const totalRaised = donationRows?.reduce((sum, d) => sum + (d.amount || 0), 0) || 0
@@ -191,12 +195,9 @@ export default async function DashboardPage() {
         </Card>
       )}
 
-      {christmasStarter && (
+      {holidayStarters.length > 0 && (
         <div className="mb-8">
-          <StarterScheduleButtons
-            intro="Christmas Eve is coming. Set up the service and its volunteer shifts in one click, then add your other service times from the event."
-            options={[christmasStarter]}
-          />
+          <StarterScheduleButtons intro={holidayIntro} options={holidayStarters} />
         </div>
       )}
 

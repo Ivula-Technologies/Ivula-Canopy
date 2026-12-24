@@ -11,6 +11,9 @@ import { loadVolunteerSchedule } from '@/lib/volunteer-schedule'
 import { volunteerLinkFor } from '@/lib/volunteer-link'
 import { PosterSheet } from '../event-poster/poster-sheet'
 
+const posterTitle = (season: ReturnType<typeof seasonFor>) =>
+  season === 'christmas' ? 'Serve with us this Christmas' : season === 'easter' ? 'Serve with us this Easter' : 'Serve with us'
+
 export const metadata = { title: 'Print church-wide sign-up poster', robots: { index: false } }
 
 // One poster for every upcoming service that still needs people, with a QR
@@ -59,7 +62,7 @@ export default async function VolunteerPosterPage() {
       backLabel="Back to Events"
       orgName={org?.name || ''}
       heading="Volunteers needed"
-      title={seasonFor(now) === 'christmas' ? 'Serve with us this Christmas' : 'Serve with us'}
+      title={posterTitle(seasonFor(now))}
       when={null}
       location={null}
       shifts={services}
