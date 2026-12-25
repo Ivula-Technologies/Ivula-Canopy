@@ -32,6 +32,16 @@
     ],
     "Scheduled jobs": [
       "**/api/cron/**"
+    ],
+    "Keeping each organization's data apart": [
+      "**/lib/{tenant,links,plan-guard}.ts"
+    ],
+    "Children's records": [
+      "**/kids/**",
+      "**/lib/kids*"
+    ],
+    "Phone app": [
+      "android/**"
     ]
   },
   "extraStandards": [
