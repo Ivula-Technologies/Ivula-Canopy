@@ -4,6 +4,7 @@ import { nullifyEmptyStrings } from '@/lib/utils'
 import { sendAnnouncementEmail } from '@/lib/email'
 import { getUserAccess } from '@/lib/permissions'
 import { enforceSubscription } from '@/lib/subscription-guard'
+import { otherOrgRecord } from '@/lib/tenant'
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient()
@@ -15,14 +16,19 @@ export async function POST(req: NextRequest) {
 
   const access = await getUserAccess(supabase, user.id)
   if (!access.permissions.manage_announcements) return NextResponse.json({ error: 'You do not have permission to post announcements' }, { status: 403 })
+  const orgId = access.organizationId
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const admin = await createServiceClient()
   // send_email is a UI-only flag — strip it before inserting into the table
   const { send_email, ...rest } = await req.json()
   const body = nullifyEmptyStrings(rest)
+  // A team from another organization would email that organization's members.
+  const foreign = await otherOrgRecord(admin, orgId, body, { team_id: 'teams' })
+  if (foreign) return foreign
   const { data: announcement, error } = await admin
     .from('announcements')
-    .insert({ ...body, created_by: user.id })
+    .insert({ ...body, organization_id: orgId, created_by: user.id })
     .select()
     .single()
 

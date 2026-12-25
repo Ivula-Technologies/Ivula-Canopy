@@ -1,16 +1,22 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getPermissionsFromProfile } from '@/lib/permissions'
+import { getPermissionsFromProfile, PROFILE_WITH_ROLE } from '@/lib/permissions'
+import { idParam } from '@/lib/links'
 import { TeamsClient } from './teams-client'
 
-export default async function TeamsPage() {
+export default async function TeamsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const query = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('*, assigned_role:roles(name, manage_members, delete_members, manage_teams, manage_events, manage_announcements, manage_billing, manage_staff)')
+    .select(PROFILE_WITH_ROLE)
     .eq('id', user.id)
     .single()
   if (!profile?.organization_id) redirect('/onboarding')
@@ -47,6 +53,7 @@ export default async function TeamsPage() {
       members={members || []}
       orgId={profile.organization_id}
       canEdit={permissions.manage_teams}
+      editId={idParam(query, 'edit')}
     />
   )
 }

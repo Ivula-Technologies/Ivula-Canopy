@@ -13,8 +13,11 @@ export interface Organization {
   website?: string
   phone?: string
   address?: string
+  /** IANA time zone, e.g. America/Chicago. Added by migration 011. */
+  timezone?: string | null
   stripe_customer_id?: string
   stripe_subscription_id?: string
+  stripe_price_id?: string
   subscription_status: SubscriptionStatus
   trial_ends_at?: string
   current_period_end?: string
@@ -172,6 +175,8 @@ export interface Shift {
   starts_at?: string | null
   ends_at?: string | null
   capacity: number
+  /** When past volunteers were last asked to take an open spot (SQL 016). */
+  cover_requested_at?: string | null
   created_at: string
   updated_at: string
   signup_count?: number
@@ -232,6 +237,38 @@ export interface Expense {
   created_at: string
   updated_at: string
   event?: { title: string } | null
+}
+
+export interface Child {
+  id: string
+  organization_id: string
+  first_name: string
+  last_name: string
+  birth_date?: string | null
+  grade?: string | null
+  allergies?: string | null
+  medical_notes?: string | null
+  guardian_member_id?: string | null
+  guardian_name: string
+  guardian_phone?: string | null
+  authorized_pickups?: string | null
+  notes?: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** A kids check-in as the desk sees it. The pickup code is left out on purpose. */
+export interface ChildCheckin {
+  id: string
+  child_id: string
+  event_id?: string | null
+  room?: string | null
+  checked_in_at: string
+  checked_out_at?: string | null
+  picked_up_by?: string | null
+  checkout_method?: 'code' | 'override' | null
+  checkout_note?: string | null
 }
 
 export interface DashboardStats {

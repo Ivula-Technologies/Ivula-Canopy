@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
+import { BOOKING_URL } from '@/lib/booking'
 
 export function LandingNav() {
   return (
@@ -15,11 +16,20 @@ export function LandingNav() {
         <a href="#features" className="hover:text-canopy-600 transition-colors duration-200">Features</a>
         <a href="#how-it-works" className="hover:text-canopy-600 transition-colors duration-200">How It Works</a>
         <a href="#audience" className="hover:text-canopy-600 transition-colors duration-200">Who It Serves</a>
+        <a href="#pricing" className="hover:text-canopy-600 transition-colors duration-200">Pricing</a>
         <a href="#faq" className="hover:text-canopy-600 transition-colors duration-200">FAQ</a>
       </div>
 
       {/* Action Buttons */}
       <div className="flex gap-3 items-center">
+        <a
+          href={BOOKING_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="hidden lg:inline-block text-canopy-700 px-4 py-2.5 rounded-lg hover:bg-canopy-50 transition-colors duration-200 font-medium"
+        >
+          Book a demo
+        </a>
         <Link
           href="/login"
           className="hidden sm:inline-block text-canopy-700 px-4 py-2.5 rounded-lg hover:bg-canopy-50 transition-colors duration-200 font-medium"

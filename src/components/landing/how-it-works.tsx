@@ -3,7 +3,7 @@ import { Reveal, Stagger, StaggerItem } from './motion'
 const steps = [
   { number: '01', title: 'Create your workspace', description: 'Set up your nonprofit, church, youth program, or community group in minutes.' },
   { number: '02', title: 'Bring your people in', description: 'Add members, volunteers, staff, and stakeholders so the whole team works from the same list.' },
-  { number: '03', title: 'Coordinate programs', description: 'Create teams, events, shifts, and activities that match how your organization actually operates.' },
+  { number: '03', title: 'Coordinate programs', description: 'Start from a ready-made Sunday schedule, or create the teams, events and shifts that match how your organization works.' },
   { number: '04', title: 'Track participation', description: 'Capture attendance, volunteer hours, and engagement signals as work happens.' },
   { number: '05', title: 'Report with confidence', description: 'Use dashboards and exports to brief staff, boards, donors, and program leaders.' },
 ]

@@ -9,16 +9,31 @@ const questions = [
   {
     question: 'What can we manage with Ivula Canopy?',
     answer:
-      'Your team can organize people and volunteers, create teams and events, record attendance, share announcements, and produce reports and CSV exports for leadership and planning.',
+      'Your team can organize people and volunteers, schedule volunteer shifts, create teams and events, record attendance, check children in and out safely, keep donor records with receipts, share announcements, and produce reports and CSV exports for leadership and planning.',
   },
   {
     question: 'Do we need technical staff to get started?',
     answer:
-      'No. Canopy is designed for lean teams, part-time administrators, and volunteer coordinators. You can begin with your organization and people, then add programs as you go.',
+      'No. Canopy is designed for lean teams, part-time administrators, and volunteer coordinators. One click sets up this Sunday with greeters, ushers, nursery, kids check-in, parking and coffee shifts, and you change whatever doesn\'t fit.',
+  },
+  {
+    question: 'What happens when a volunteer can\'t make it?',
+    answer:
+      'They cancel from the link in their confirmation email and Canopy tells you. For shifts in the next two weeks, Canopy also emails people who have served before (the regulars for that role first), and the first one to tap "I can take it" gets the spot. You get an email when it is covered. You can ask for cover yourself from the event page too, and volunteers can turn these emails off with one click.',
+  },
+  {
+    question: 'Will you help us set up?',
+    answer:
+      'Yes, at no charge. Send us your volunteer list as a spreadsheet and we import it and build your first volunteer schedule with you.',
+  },
+  {
+    question: 'Is there a phone app?',
+    answer:
+      'Yes. Open Canopy on your phone and add it to your home screen. It opens full screen like any other app on iPhone and Android, with nothing to download from an app store.',
   },
   {
     question: 'Can we try Canopy before committing?',
-    answer: 'Yes. Start with a 14-day free trial. No credit card is required.',
+    answer: 'Yes. Start with a 14-day free trial. No credit card is required. After that, plans start at $29 a month.',
   },
 ]
 

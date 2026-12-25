@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
-import { nullifyEmptyStrings, pickAllowedFields } from '@/lib/utils'
+import { cleanMemberInput } from '@/lib/utils'
 import { getUserAccess } from '@/lib/permissions'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -11,13 +11,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const access = await getUserAccess(supabase, user.id)
   if (!access.permissions.manage_members) return NextResponse.json({ error: 'You do not have permission to edit members' }, { status: 403 })
+  const orgId = access.organizationId
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const admin = await createServiceClient()
-  const body = pickAllowedFields(nullifyEmptyStrings(await req.json()), ['profile_id', 'first_name', 'last_name', 'email', 'phone', 'date_of_birth', 'gender', 'address', 'join_date', 'status', 'notes', 'custom_fields'])
+  const body = cleanMemberInput(await req.json().catch(() => ({})))
   const { data: member, error } = await admin
     .from('members')
     .update(body)
     .eq('id', id)
+    .eq('organization_id', orgId)
     .select()
     .single()
 
@@ -36,9 +39,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   const access = await getUserAccess(supabase, user.id)
   if (!access.permissions.delete_members) return NextResponse.json({ error: 'You do not have permission to delete members' }, { status: 403 })
+  const orgId = access.organizationId
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const admin = await createServiceClient()
-  const { error } = await admin.from('members').delete().eq('id', id)
+  const { error } = await admin.from('members').delete().eq('id', id).eq('organization_id', orgId)
 
   if (error) {
     console.error('DELETE /api/members:', error.message)

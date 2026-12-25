@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -17,12 +17,16 @@ import {
   Heart,
   CheckSquare,
   Receipt,
+  CalendarClock,
+  Baby,
 } from 'lucide-react'
+import { BOOKING_URL } from '@/lib/booking'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import type { Organization, Profile } from '@/types'
+import { OPEN_MENU_EVENT } from '@/components/layout/mobile-tab-bar'
 import { getInitials, getSubscriptionLabel } from '@/lib/utils'
 
 const navItems = [
@@ -30,6 +34,7 @@ const navItems = [
   { href: '/members', label: 'Members', icon: Users },
   { href: '/teams', label: 'Teams', icon: UsersRound },
   { href: '/events', label: 'Events', icon: CalendarDays },
+  { href: '/kids', label: 'Kids check-in', icon: Baby },
   { href: '/announcements', label: 'Announcements', icon: Megaphone },
   { href: '/donors', label: 'Donors', icon: Heart },
   { href: '/tasks', label: 'Tasks', icon: CheckSquare },
@@ -47,6 +52,13 @@ export function Sidebar({ org, profile }: SidebarProps) {
   const router = useRouter()
   const supabase = createClient()
   const [open, setOpen] = useState(false)
+
+  // The phone tab bar's "More" button opens this drawer.
+  useEffect(() => {
+    const openMenu = () => setOpen(true)
+    window.addEventListener(OPEN_MENU_EVENT, openMenu)
+    return () => window.removeEventListener(OPEN_MENU_EVENT, openMenu)
+  }, [])
 
   async function handleSignOut() {
     await supabase.auth.signOut()
@@ -107,7 +119,7 @@ export function Sidebar({ org, profile }: SidebarProps) {
         {isTrialWarning && (
           <div className="mx-3 mt-3 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-2">
             <p className="text-xs text-amber-400 font-medium">{subLabel}</p>
-            <Link href="/settings?tab=billing" className="text-xs text-amber-300 hover:underline">
+            <Link href="/settings?tab=billing" data-hide-in-app className="text-xs text-amber-300 hover:underline">
               Upgrade now →
             </Link>
           </div>
@@ -138,6 +150,16 @@ export function Sidebar({ org, profile }: SidebarProps) {
 
         {/* Bottom: profile + settings */}
         <div className="border-t border-canopy-800 px-3 py-3 space-y-0.5">
+          <a
+            href={BOOKING_URL}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-canopy-200 hover:bg-canopy-800 hover:text-white transition-colors"
+          >
+            <CalendarClock className="h-4 w-4" />
+            Book a help call
+          </a>
           <Link
             href="/settings"
             onClick={() => setOpen(false)}

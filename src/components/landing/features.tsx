@@ -7,27 +7,28 @@ const features = [
       'Keep members, volunteers, staff, donors, and stakeholders organized with the context your team needs to serve them well.',
   },
   {
-    title: 'Volunteer Coordination',
+    title: 'Volunteer Scheduling',
     description:
-      'Group people into teams, ministries, committees, projects, or departments so coordinators always know who is responsible for what.',
+      'Post shifts, then share one sign-up link, a QR poster for the lobby or a ready-made group text. Reminders go out automatically and volunteers can add their shifts to their own calendar. When someone drops out, the open spot goes to your other volunteers to claim with one tap.',
   },
   {
     title: 'Events & Attendance',
     description:
-      'Plan activities, track participation, and understand which programs are helping people stay connected.',
+      'Set up Sunday or Christmas Eve in one click, copy it to each service time or repeat it every week, check people in with a QR code, and see which programs keep people connected.',
   },
   {
-    title: 'Engagement Dashboard',
+    title: 'Kids Check-in',
     description:
-      'Turn day-to-day activity into leadership-ready insight about participation trends, volunteer activity, and organizational growth.',
+      'Check families in at the door, print name labels with allergies, and hand each child back only to an adult holding the matching pickup tag.',
   },
   {
     title: 'Announcements',
     description: 'Reach the right people quickly with centralized announcements instead of scattered texts and email threads.',
   },
   {
-    title: 'Reports & Exports',
-    description: 'Create clear reports and CSV exports for board meetings, staff reviews, donor updates, and operational planning.',
+    title: 'Dashboard & Reports',
+    description:
+      'See participation and volunteer trends at a glance, then export clear reports for board meetings, donor updates, and planning.',
   },
 ]
 

@@ -3,6 +3,7 @@ import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { nullifyEmptyStrings } from '@/lib/utils'
 import { getUserAccess } from '@/lib/permissions'
 import { enforceSubscription } from '@/lib/subscription-guard'
+import { otherOrgRecord } from '@/lib/tenant'
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient()
@@ -14,12 +15,16 @@ export async function POST(req: NextRequest) {
 
   const access = await getUserAccess(supabase, user.id)
   if (!access.permissions.manage_teams) return NextResponse.json({ error: 'You do not have permission to manage teams' }, { status: 403 })
+  const orgId = access.organizationId
+  if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
   const admin = await createServiceClient()
   const body = nullifyEmptyStrings(await req.json())
+  const foreign = await otherOrgRecord(admin, orgId, body, { leader_id: 'members', parent_team_id: 'teams' })
+  if (foreign) return foreign
   const { data: team, error } = await admin
     .from('teams')
-    .insert(body)
+    .insert({ ...body, organization_id: orgId })
     .select()
     .single()
 
