@@ -8,8 +8,16 @@
   "install": "npm ci",
   "checks": [
     {
+      "name": "Lint",
+      "run": "npm run lint"
+    },
+    {
+      "name": "Tests",
+      "run": "npm test"
+    },
+    {
       "name": "Types",
-      "run": "npx --no-install tsc --noEmit"
+      "run": "npm run typecheck"
     }
   ],
   "limits": {
