@@ -1,0 +1,33 @@
+{
+  "stack": [
+    "supabase",
+    "next",
+    "shadcn",
+    "resend"
+  ],
+  "install": "npm ci",
+  "checks": [
+    {
+      "name": "Types",
+      "run": "npx --no-install tsc --noEmit"
+    }
+  ],
+  "limits": {
+    "files": 15,
+    "lines": 400
+  },
+  "budgetUsd": 5,
+  "extraGuarded": {
+    "Donations and money": [
+      "**/{donations,donors,expenses}/**",
+      "**/lib/subscription*"
+    ],
+    "Scheduled jobs": [
+      "**/api/cron/**"
+    ]
+  },
+  "extraStandards": [
+    "Canopy: an organization only ever sees its own people, donations and events. Filter by organization_id in every query.",
+    "Canopy: check the person's role on the server before any change, not only by hiding a button."
+  ]
+}
