@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { easterSunday, seasonFor } from './season'
+import { daysUntilEaster, easterSunday, nextEasterSunday, seasonFor } from './season'
 
 describe('season', () => {
   it('knows Easter Sunday', () => {
@@ -20,5 +20,17 @@ describe('season', () => {
     expect(seasonFor(new Date(2027, 2, 28))).toBe('easter')
     expect(seasonFor(new Date(2027, 2, 29))).toBeNull()
     expect(seasonFor(new Date(2027, 0, 20))).toBeNull()
+  })
+
+  it('counts the days to Easter Sunday', () => {
+    expect(daysUntilEaster(new Date(2027, 0, 4))).toBe(83)
+    expect(daysUntilEaster(new Date(2027, 2, 28))).toBe(0)
+    expect(daysUntilEaster(new Date(2027, 2, 29))).toBe(-1)
+  })
+
+  it('finds the next Easter, rolling over once this year has passed', () => {
+    expect(nextEasterSunday(new Date(2026, 11, 24)).toISOString().slice(0, 10)).toBe('2027-03-28')
+    expect(nextEasterSunday(new Date(2027, 2, 28)).toISOString().slice(0, 10)).toBe('2027-03-28')
+    expect(nextEasterSunday(new Date(2027, 2, 29)).toISOString().slice(0, 10)).toBe('2028-04-16')
   })
 })

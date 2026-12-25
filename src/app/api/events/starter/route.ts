@@ -5,7 +5,7 @@ import { enforceSubscription } from '@/lib/subscription-guard'
 import { orgTimeZone } from '@/lib/timezone'
 import { buildStarterSchedule, isStarterKey } from '@/lib/starter-schedules'
 
-// POST { template: 'sunday' | 'christmas-eve' }: creates a ready-made event
+// POST { template: 'sunday' | 'christmas-eve' | 'good-friday' | 'easter-sunday' }: creates a ready-made event
 // with its volunteer shifts. Pressing it twice opens the same event instead
 // of making a copy.
 export async function POST(req: NextRequest) {

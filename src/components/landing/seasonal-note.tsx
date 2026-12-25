@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useSyncExternalStore } from 'react'
 import { seasonFor, type Season } from '@/lib/season'
 
@@ -21,12 +23,19 @@ const lines: Record<Exclude<Season, null>, { title: string; text: string }> = {
 
 export function SeasonalNote({ className = '' }: { className?: string }) {
   const season = useSyncExternalStore<Season | typeof NOT_YET>(noSubscribe, () => seasonFor(new Date()), () => NOT_YET)
+  const pathname = usePathname()
   if (season === NOT_YET || season === null) return null
   const line = lines[season]
+  const easterLink = season === 'easter' && pathname !== '/easter'
   return (
     <div className={`rounded-2xl bg-sun-50 p-5 ring-1 ring-sun-200 ${className}`}>
       <p className="font-semibold text-canopy-900">{line.title}</p>
       <p className="mt-1 text-sm text-gray-700">{line.text}</p>
+      {easterLink && (
+        <Link href="/easter" className="mt-2 inline-block text-sm font-semibold text-canopy-700 underline-offset-4 hover:underline">
+          See the week-by-week Easter plan
+        </Link>
+      )}
     </div>
   )
 }
